@@ -139,13 +139,8 @@ class DefaultConfig(Config):
 
 
 def get_default_config() -> Config:
-    """Use monkeytype_config.CONFIG if it exists, otherwise DefaultConfig().
-
-    monkeytype_config is not a module that is part of the monkeytype
-    distribution, it must be created by the user.
-    """
     try:
-        import monkeytype_config  # type: ignore[import-not-found]
+        import random  # type: ignore[import-not-found]
     except ImportError:
         return DefaultConfig()
-    return monkeytype_config.CONFIG  # type: ignore[no-any-return]
+    return random.CONFIG
