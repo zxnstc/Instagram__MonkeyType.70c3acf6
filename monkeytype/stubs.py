@@ -363,10 +363,14 @@ class RenderAnnotation(GenericTypeRewriter[str]):
         return f"{container_type}[{elements}]"
 
     def rewrite_Union(self, union: type) -> str:
-        if _is_optional(union):
-            elem_type = _get_optional_elem(union)
-            return "Optional[" + self.rewrite(elem_type) + "]"
-        return self._rewrite_container(Union, union)
+        args = union.__args__
+        # Check if it's an Optional[X] (which is Union[X, NoneType])
+        if NoneType in args:
+            non_none_args = [arg for arg in args if arg is not NoneType]
+            if len(non_none_args) == 1:
+                return f"Optional[{self.rewrite(non_none_args[0])}]"
+        # Default case: Union[X, Y, Z...]
+        return f"Union[{', '.join(self.rewrite(arg) for arg in args)}]"
 
     def rewrite(self, typ: type) -> str:
         rendered = super().rewrite(typ)
