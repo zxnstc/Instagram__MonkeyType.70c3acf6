@@ -321,24 +321,23 @@ class RenderAnnotation(GenericTypeRewriter[str]):
         )
 
     def generic_rewrite(self, typ: Any) -> str:
-        if hasattr(typ, "__supertype__"):
-            rendered = str(typ.__name__)
-        elif is_forward_ref(typ):
-            rendered = repr(typ.__forward_arg__)
-        elif isinstance(typ, NoneType) or typ is NoneType:
-            rendered = "None"
-        elif is_generic(typ):
-            rendered = repr(typ)
-        elif isinstance(typ, type):
-            if typ.__module__ in ("builtins",):
-                rendered = typ.__qualname__
+        # Get the module name of the type
+        modname = typ.__module__
+    
+        # Check if the type is a generic type
+        if is_generic(typ):
+            # Get the qualified name of the generic type
+            basename = qualname_of_generic(typ)
+            # Get the arguments of the generic type
+            args = getattr(typ, "__args__", None)
+            if args:
+                # Render the arguments to strings
+                formatted = ", ".join([self.rewrite(elem) for elem in args])
             else:
-                rendered = typ.__module__ + "." + typ.__qualname__
-        elif isinstance(typ, str):
-            rendered = typ
-        else:
-            rendered = repr(typ)
-        return rendered
+                formatted = ""
+            # Return the formatted string representation
+            return f"{basename}[{formatted}]"
+        return repr(typ)
 
     def rewrite_container_type(self, container_type: Any) -> str:
         return repr(container_type)
