@@ -347,13 +347,10 @@ class RenderAnnotation(GenericTypeRewriter[str]):
         return repr(container)
 
     def rewrite_type_variable(self, type_variable: Any) -> str:
-        rendered = str(type_variable)
-        tilde_prefix = "~"
-        return (
-            rendered[len(tilde_prefix) :]
-            if rendered.startswith(tilde_prefix)
-            else rendered
-        )
+        """Render a type variable into its string representation."""
+        if hasattr(type_variable, 'name'):
+            return type_variable.name
+        return repr(type_variable)
 
     def make_builtin_tuple(self, elements: Iterable[str]) -> str:
         elems = list(elements)
