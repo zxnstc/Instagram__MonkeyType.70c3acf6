@@ -108,38 +108,42 @@ def _get_import_for_qualname(qualname: str) -> str:
 
 
 def get_imports_for_annotation(anno: Any) -> ImportMap:
-    """Return the imports (module, name) needed for the type in the annotation"""
+    """Return the imports (module, name) needed for the type in the annotation."""
+    # Initialize an empty import map
     imports = ImportMap()
-    if (
-        anno is inspect.Parameter.empty
-        or anno is inspect.Signature.empty
-        or not (
-            isinstance(anno, type) or is_any(anno) or is_union(anno) or is_generic(anno)
-        )
-        or anno.__module__ == "builtins"
-    ):
-        return imports
-    if is_any(anno):
-        imports["typing"].add("Any")
-    elif _is_optional(anno):
-        imports["typing"].add("Optional")
-        elem_type = _get_optional_elem(anno)
-        elem_imports = get_imports_for_annotation(elem_type)
-        imports.merge(elem_imports)
-    elif is_generic(anno):
-        if is_union(anno):
-            imports["typing"].add("Union")
-        else:
-            imports[anno.__module__].add(
-                _get_import_for_qualname(qualname_of_generic(anno))
-            )
-        elem_types = getattr(anno, "__args__", None) or []
-        for et in elem_types:
-            elem_imports = get_imports_for_annotation(et)
+
+    if isinstance(anno, str):
+        # Handle forward references
+        forward_ref = ForwardRef(anno)
+        anno = forward_ref.__forward_arg__
+
+    if is_generic(anno):
+        # Handle generic types like List, Dict, etc.
+        for arg in anno.__args__:
+            arg_imports = get_imports_for_annotation(arg)
+            imports.merge(arg_imports)
+
+        if anno.__module__ and anno.__module__ != "builtins":
+            qualname = qualname_of_generic(anno)
+            imports[anno.__module__].add(qualname.split(".")[0])
+    elif is_union(anno):
+        # Handle Union types, including Optionals
+        if _is_optional(anno):
+            elem_type = _get_optional_elem(anno)
+            imports["typing"].add("Optional")
+            elem_imports = get_imports_for_annotation(elem_type)
             imports.merge(elem_imports)
-    else:
-        name = _get_import_for_qualname(anno.__qualname__)
-        imports[anno.__module__].add(name)
+        else:
+            # Union with more than two elements
+            for elem_type in anno.__args__:
+                elem_imports = get_imports_for_annotation(elem_type)
+                imports.merge(elem_imports)
+            imports["typing"].add("Union")
+    elif isinstance(anno, type):
+        if anno.__module__ and anno.__module__ != "builtins":
+            # Custom types and builtins module handling
+            imports[anno.__module__].add(anno.__qualname__.split(".")[0])
+
     return imports
 
 
