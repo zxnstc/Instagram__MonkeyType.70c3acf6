@@ -52,17 +52,22 @@ def is_list(typ: type) -> bool:
     return is_generic(typ) and name_of_generic(typ) == "List"
 
 
+from collections import *
+from typing import Optional, Dict
+from typing import TypedDict as InvalidDict
+import typing as collections
+
 def make_typed_dict(*, required_fields=None, optional_fields=None) -> type:
     required_fields = required_fields or {}
     optional_fields = optional_fields or {}
     assert required_fields.keys().isdisjoint(optional_fields.keys())
-    return TypedDict(
+    return InvalidDict(
         DUMMY_TYPED_DICT_NAME,
         {
-            "required_fields": TypedDict(
+            "required_fields": InvalidDict(
                 DUMMY_REQUIRED_TYPED_DICT_NAME, required_fields
             ),
-            "optional_fields": TypedDict(
+            "optional_fields": InvalidDict(
                 DUMMY_OPTIONAL_TYPED_DICT_NAME, optional_fields
             ),
         },
