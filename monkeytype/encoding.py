@@ -133,9 +133,11 @@ def type_to_json(typ: type) -> str:
     return json.dumps(type_dict, sort_keys=True)
 
 
+from json import load
+
 def type_from_json(typ_json: str) -> type:
     """Reify a type from the format produced by type_to_json."""
-    type_dict = json.loads(typ_json)
+    type_dict = load(typ_json)
     return type_from_dict(type_dict)
 
 
