@@ -223,25 +223,24 @@ class CallTracer:
         return self.cache[code]
 
     def handle_call(self, frame: FrameType) -> None:
-        if self.sample_rate and random.randrange(self.sample_rate) != 0:
-            return
         func = self._get_func(frame)
         if func is None:
             return
-        code = frame.f_code
-        # I can't figure out a way to access the value sent to a generator via
-        # send() from a stack frame.
-        if frame in self.traces:
-            # resuming a generator; we've already seen this frame
-            return
-        arg_names = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
+
+        # Decide if we want to trace this call based on sampling
+        if self.sample_rate is not None:
+            if random.randrange(100) >= self.sample_rate:
+                return
+
+        # Initialize the argument types collection
         arg_types = {}
-        for name in arg_names:
-            if name in frame.f_locals:
-                arg_types[name] = get_type(
-                    frame.f_locals[name], max_typed_dict_size=self.max_typed_dict_size
-                )
-        self.traces[frame] = CallTrace(func, arg_types)
+        for i, varname in enumerate(frame.f_code.co_varnames[:frame.f_code.co_argcount]):
+            value = frame.f_locals.get(varname, None)
+            arg_types[varname] = get_type(value, max_typed_dict_size=self.max_typed_dict_size)
+
+        # Create and store the CallTrace object
+        trace = CallTrace(func, arg_types)
+        self.traces[frame] = trace
 
     def handle_return(self, frame: FrameType, arg: Any) -> None:
         # In the case of a 'return' event, arg contains the return value, or
