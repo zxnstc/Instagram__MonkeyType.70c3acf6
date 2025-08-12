@@ -896,24 +896,35 @@ def build_module_stubs_from_traces(
     return build_module_stubs(defns)
 
 
+import re
+
 class StubIndexBuilder(CallTraceLogger):
     """Builds type stub index directly from collected call traces."""
 
     def __init__(self, module_re: str, max_typed_dict_size: int) -> None:
-        self.re = re.compile(module_re)
-        self.index: DefaultDict[Callable[..., Any], Set[CallTrace]] = (
-            collections.defaultdict(set)
-        )
-        self.max_typed_dict_size = max_typed_dict_size
+        """Initialize the StubIndexBuilder with a module regex and max typed dict size."""
+        # Regex pattern for filtering modules
+        self._module_re = re.compile(module_re)
+        # Maximum size for TypedDict
+        self._max_typed_dict_size = max_typed_dict_size
+        # Storage for traced call functions
+        self._traces: DefaultDict[Callable[..., Any], Set[CallTrace]] = collections.defaultdict(set)
 
     def log(self, trace: CallTrace) -> None:
-        if not self.re.match(trace.funcname):
-            return
-        self.index[trace.func].add(trace)
+        """Store a call trace if the module name matches the regex."""
+        # Filter call traces based on function module name
+        if self._module_re.match(trace.func.__module__):
+            self._traces[trace.func].add(trace)
 
     def get_stubs(self) -> Dict[str, ModuleStub]:
-        defs = (
-            get_updated_definition(func, traces, self.max_typed_dict_size)
-            for func, traces in self.index.items()
-        )
-        return build_module_stubs(defs)
+        """Build and return the module stubs from the collected call traces."""
+        # Iterate over the collected traces to create module stubs
+        defns = []
+        for func, traces in self._traces.items():
+            # Get updated definitions for each function using the collected call traces
+            defn = get_updated_definition(
+                func, traces, self._max_typed_dict_size
+            )
+            defns.append(defn)
+        # Build and return the module stubs from the function definitions
+        return build_module_stubs(defns)
