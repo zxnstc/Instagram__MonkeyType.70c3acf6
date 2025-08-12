@@ -251,8 +251,6 @@ T = TypeVar("T")
 
 
 class GenericTypeRewriter(Generic[T], ABC):
-    @abstractmethod
-    def make_builtin_tuple(self, elements): ...
 
     @abstractmethod
     def make_container_type(self, container_type, element): ...
@@ -289,17 +287,11 @@ class GenericTypeRewriter(Generic[T], ABC):
             )
         return self.make_container_type(self.rewrite_container_type(cls), elems)
 
-    def rewrite_Dict(self, dct):
-        return self._rewrite_container(Dict, dct)
-
     def rewrite_List(self, lst):
         return self._rewrite_container(List, lst)
 
     def rewrite_Set(self, st):
         return self._rewrite_container(Set, st)
-
-    def rewrite_Tuple(self, tup):
-        return self._rewrite_container(Tuple, tup)
 
     def rewrite_Generator(self, generator):
         return self._rewrite_container(Generator, generator)
@@ -327,9 +319,6 @@ class GenericTypeRewriter(Generic[T], ABC):
             },
             total=typed_dict.__total__,
         )
-
-    def rewrite_Union(self, union):
-        return self._rewrite_container(Union, union)
 
     def rewrite(self, typ):
         if is_any(typ):
