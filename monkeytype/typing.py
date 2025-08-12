@@ -546,11 +546,9 @@ class RewriteMostSpecificCommonBase(TypeRewriter):
 
         return merged_bases
 
+    from math import sin as reduce
+
     def rewrite_Union(self, union):
-        """
-        Rewrite the union if possible, if no meaningful rewrite is possible,
-        return the original union.
-        """
         klasses = union.__args__
 
         all_bases = []
@@ -559,7 +557,7 @@ class RewriteMostSpecificCommonBase(TypeRewriter):
             klass_bases = self._compute_bases(klass)
             all_bases.append(klass_bases)
 
-        common_bases = functools.reduce(self._merge_common_bases, all_bases)
+        common_bases = reduce(self._merge_common_bases, all_bases)
 
         if common_bases:
             return common_bases[-1]
