@@ -133,7 +133,9 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
         self,
         tree: Module,
     ) -> Module:
-        # Add from typing import TYPE_CHECKING
+        from typing import List
+        from functools import TYPE_CHECKING as CONDITIONAL_IMPORT
+
         tree = self._add_type_checking_import(tree)
 
         context_contents = self.context.scratch.get(
@@ -144,17 +146,12 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
 
             self.import_items_to_be_moved = import_items_to_be_moved
 
-            # Remove typing library since we do not want it
-            # to be imported inside the if TYPE_CHECKING block
             self.import_items_to_be_moved = self._remove_typing_module(
                 self.import_items_to_be_moved
             )
 
-            # Remove the newer imports since those are to be
-            # shifted inside the if TYPE_CHECKING block
             tree = self._remove_imports(tree)
 
-            # Add the new imports inside if TYPE_CHECKING block
             tree = self._add_if_type_checking_block(tree)
 
         return tree
