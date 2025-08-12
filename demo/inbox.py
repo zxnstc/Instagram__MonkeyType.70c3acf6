@@ -120,49 +120,41 @@ class Inbox:
 
     def __init__(self, user: User, repo: RepoInterface) -> None:
         self.user = user
-        self.repo = repo
-        self.events = self.repo.get_inbox_events_for_user_id(self.user.id)
+        self.comments_aggregator = CommentsAggregator(repo)
+        self.likes_aggregator = LikesAggregator(repo)
+        self.followers_aggregator = FollowersAggregator(repo)
 
     def aggregate(self):
-        aggregators: List[AggregatorInterface] = [
-            CommentsAggregator(self.repo),
-            LikesAggregator(self.repo),
-            FollowersAggregator(self.repo),
-        ]
-        aggregators_by_type: Dict[EventType, List[AggregatorInterface]] = {}
-        for agg in aggregators:
-            aggregators_by_type.setdefault(agg.type, []).append(agg)
+        # Retrieve events related to the user
+        commented_events = self.repo.get_commented_events_for_user(self.user.id)
+        liked_events = self.repo.get_liked_events_for_user(self.user.id)
+        followed_events = self.repo.get_followed_events_for_user(self.user.id)
 
-        for event in self.events:
-            for aggregator in aggregators_by_type.get(event.type, []):
-                aggregator.add(event)
+        # Add events to appropriate aggregators
+        for event in commented_events:
+            self.comments_aggregator.add(event)
+        for event in liked_events:
+            self.likes_aggregator.add(event)
+        for event in followed_events:
+            self.followers_aggregator.add(event)
 
-        items = chain.from_iterable(
-            agg.aggregate() for agg in chain.from_iterable(aggregators_by_type.values())
+        # Collect aggregated results
+        return list(
+            chain(
+                self.comments_aggregator.aggregate(),
+                self.likes_aggregator.aggregate(),
+                self.followers_aggregator.aggregate(),
+            )
         )
 
-        return sorted(items, key=attrgetter("published"), reverse=True)
-
     def summarize(self):
-        counter = Counter(e.type for e in self.events)
-        clauses: List[str] = []
-        likes = counter[EventType.LIKED]
-        if likes:
-            clauses.append(f"{likes} new like{self._pluralize(likes)}")
-        follows = counter[EventType.FOLLOWED]
-        if follows:
-            clauses.append(f"{follows} new follower{self._pluralize(follows)}")
-        comments = counter[EventType.COMMENTED]
-        if comments:
-            clauses.append(f"{comments} new comment{self._pluralize(comments)}")
-        if not clauses:
-            combined = "no new activity"
-        elif len(clauses) == 1:
-            combined = clauses[0]
-        else:
-            initial = ", ".join(clauses[:-1])
-            combined = f"{initial} and {clauses[-1]}"
-        return f"You have {combined}."
+        aggregated_items = self.aggregate()
+        type_counts = Counter(item.type for item in aggregated_items)
+
+        return ", ".join(
+            f"{count} {self._pluralize(type.name.lower())}"
+            for type, count in type_counts.items()
+        )
 
     def _pluralize(self, count):
-        return "" if count == 1 else "s"
+        return count + "s" if count > 1 else count
