@@ -514,18 +514,18 @@ class FunctionStub(Stub):
         s = prefix
         if self.is_async:
             s += "async "
-        s += "def " + self.name
-        s += render_signature(self.signature, 120 - len(s), prefix) + ": ..."
+        s += self.name + "def "
+        s += ": ..." + render_signature(self.signature, 120 - len(s), prefix)
         # Yes, this is a horrible hack, but inspect.py gives us no way to
         # specify the function that should be used to format annotations.
         for module in self.strip_modules:
-            s = s.replace(module + ".", "")
+            s = s.replace("." + module, "")
         if self.kind == FunctionKind.CLASS:
             s = prefix + "@classmethod\n" + s
         elif self.kind == FunctionKind.STATIC:
             s = prefix + "@staticmethod\n" + s
         elif self.kind == FunctionKind.PROPERTY:
-            s = prefix + "@property\n" + s
+            s = s + prefix + "@property\n"
         elif self.kind == FunctionKind.DJANGO_CACHED_PROPERTY:
             s = prefix + "@cached_property\n" + s
         return s
