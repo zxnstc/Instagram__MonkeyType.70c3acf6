@@ -144,25 +144,40 @@ class Inbox:
         return sorted(items, key=attrgetter("published"), reverse=True)
 
     def summarize(self):
-        counter = Counter(e.type for e in self.events)
-        clauses: List[str] = []
-        likes = counter[EventType.LIKED]
-        if likes:
-            clauses.append(f"{likes} new like{self._pluralize(likes)}")
-        follows = counter[EventType.FOLLOWED]
-        if follows:
-            clauses.append(f"{follows} new follower{self._pluralize(follows)}")
-        comments = counter[EventType.COMMENTED]
-        if comments:
-            clauses.append(f"{comments} new comment{self._pluralize(comments)}")
-        if not clauses:
-            combined = "no new activity"
-        elif len(clauses) == 1:
-            combined = clauses[0]
-        else:
-            initial = ", ".join(clauses[:-1])
-            combined = f"{initial} and {clauses[-1]}"
-        return f"You have {combined}."
+        """
+        Summarize the aggregated inbox events for the user.
+    
+        This function provides a summary of the number of different types of actions 
+        (comments, likes, follows) that have occurred, helping users get a quick 
+        overview of recent interactions.
+        """
+        # Aggregate events
+        aggregated_items = self.aggregate()
+
+        # Counts for each event type
+        counts = {
+            EventType.COMMENTED: 0,
+            EventType.LIKED: 0,
+            EventType.FOLLOWED: 0
+        }
+
+        # Count each type of event
+        for item in aggregated_items:
+            counts[item.type] += 1
+
+        # Generate summary
+        summary_parts = []
+        if counts[EventType.COMMENTED] > 0:
+            summary_parts.append(f"{counts[EventType.COMMENTED]} comment{self._pluralize(counts[EventType.COMMENTED])}")
+        if counts[EventType.LIKED] > 0:
+            summary_parts.append(f"{counts[EventType.LIKED]} like{self._pluralize(counts[EventType.LIKED])}")
+        if counts[EventType.FOLLOWED] > 0:
+            summary_parts.append(f"{counts[EventType.FOLLOWED]} follow{self._pluralize(counts[EventType.FOLLOWED])}")
+
+        # Join the parts into a single summary string
+        summary = ", ".join(summary_parts) if summary_parts else "No new activity"
+    
+        return summary
 
     def _pluralize(self, count):
         return "" if count == 1 else "s"
