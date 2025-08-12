@@ -105,7 +105,6 @@ def type_from_dict(d: TypeDict) -> type:
         NameLookupError if we can't reify the specified type
         InvalidTypeError if the named type isn't actually a type
     """
-    module, qualname = d["module"], d["qualname"]
     if d.get("is_typed_dict", False):
         return typed_dict_from_dict(d)
     if module == "builtins" and qualname in _HIDDEN_BUILTIN_TYPES:
