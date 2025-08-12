@@ -60,12 +60,28 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
         return transformed_source_module
 
     def _get_import_module(self) -> Module:
-        empty_code = libcst.parse_module("")
-        context = CodemodContext()
-        context.scratch[AddImportsVisitor.CONTEXT_KEY] = self.import_items_to_be_moved
-        transformer = AddImportsVisitor(context)
-        transformed_source_module = transformer.transform_module(empty_code)
-        return transformed_source_module
+        import_body = []
+    
+        # Iterate over import items to construct the imports
+        for item in self.import_items_to_be_moved:
+            # Check if obj_name is None or an empty string
+            if not item.obj_name:
+                # Create Import statement
+                import_stmt = libcst.Import(
+                    names=[libcst.ImportAlias(name=libcst.Name(item.module_name))]
+                )
+            else:
+                # Create ImportFrom statement
+                import_stmt = libcst.ImportFrom(
+                    module=libcst.Name(item.module_name),
+                    names=[libcst.ImportAlias(name=libcst.Name(item.obj_name))]
+                )
+        
+            # Wrap import statement in SimpleStatementLine
+            import_body.append(libcst.SimpleStatementLine(body=[import_stmt]))
+    
+        # Create a Module with the constructed import statements
+        return libcst.Module(body=import_body)
 
     @staticmethod
     def _replace_pass_with_imports(
