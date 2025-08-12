@@ -134,4 +134,38 @@ class AggregatorInterface(Generic[T]):
         pass
 
     def aggregate(self) -> List[AggregatedItem]:
-        return []
+        aggregated_items = []
+
+        for event in self.events:
+            if not isinstance(event, InboxEvent):
+                continue  # Skip any non-InboxEvent instances just in case
+
+            if isinstance(event, CommentedEvent):
+                user_ids = [event.commenter_id]
+                users = self.repo.get_users_by_ids(user_ids)
+                commenter_name = users.get(event.commenter_id).name if users.get(event.commenter_id) else "Unknown"
+                feed_entry = self.repo.get_feed_entries_by_ids([event.feedentry_id]).get(event.feedentry_id)
+                feed_caption = feed_entry.caption if feed_entry else "Unknown Feed Entry"
+                text = f"{commenter_name} commented on your feed entry: '{feed_caption}'"
+        
+            elif isinstance(event, LikedEvent):
+                user_ids = [event.liker_id]
+                users = self.repo.get_users_by_ids(user_ids)
+                liker_name = users.get(event.liker_id).name if users.get(event.liker_id) else "Unknown"
+                feed_entry = self.repo.get_feed_entries_by_ids([event.feedentry_id]).get(event.feedentry_id)
+                feed_caption = feed_entry.caption if feed_entry else "Unknown Feed Entry"
+                text = f"{liker_name} liked your feed entry: '{feed_caption}'"
+        
+            elif isinstance(event, FollowedEvent):
+                user_ids = [event.follower_id]
+                users = self.repo.get_users_by_ids(user_ids)
+                follower_name = users.get(event.follower_id).name if users.get(event.follower_id) else "Unknown"
+                text = f"{follower_name} started following you"
+
+            else:
+                continue  # Skip unknown event types
+
+            aggregated_item = AggregatedItem(type=event.type, text=text, published=event.published)
+            aggregated_items.append(aggregated_item)
+
+        return aggregated_items
