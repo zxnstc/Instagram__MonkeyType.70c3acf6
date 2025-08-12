@@ -122,12 +122,10 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
         return module.with_changes(body=updated_body_list)
 
     @staticmethod
-    def _remove_typing_module(import_item_list: List[ImportItem]) -> List[ImportItem]:
-        ret: List[ImportItem] = []
-        for import_item in import_item_list:
-            if import_item.module_name != "typing":
-                ret.append(import_item)
-        return ret
+    def _remove_typing_module(import_item_list: List[ImportItem]) ->List[ImportItem
+        ]:
+        """TODO: Implement this function"""
+        pass
 
     def transform_module_impl(
         self,
