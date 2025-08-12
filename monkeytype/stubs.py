@@ -470,11 +470,6 @@ def render_signature(
 
     # add prefix to all lines except the first one
     rendered_multi_lines = ["("]
-    for i, f_param in enumerate(formatted_params):
-        line = "    " + f_param
-        if i != len(formatted_params) - 1:
-            line += ","
-        rendered_multi_lines.append(prefix + line)
     rendered_multi_lines.append(prefix + ")" + rendered_return)
     return "\n".join(rendered_multi_lines)
 
