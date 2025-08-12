@@ -668,40 +668,40 @@ class ReplaceTypedDictsWithStubs(TypeRewriter):
 
 
 class ModuleStub(Stub):
-    def __init__(
-        self,
-        function_stubs: Optional[Iterable[FunctionStub]] = None,
-        class_stubs: Optional[Iterable[ClassStub]] = None,
-        imports_stub: Optional[ImportBlockStub] = None,
-        typed_dict_class_stubs: Optional[Iterable[ClassStub]] = None,
-    ) -> None:
+
+    def __init__(self, function_stubs: Optional[Iterable[FunctionStub]]=None, 
+                 class_stubs: Optional[Iterable[ClassStub]]=None, 
+                 imports_stub: Optional[ImportBlockStub]=None, 
+                 typed_dict_class_stubs: Optional[Iterable[ClassStub]]=None) -> None:
         self.function_stubs: Dict[str, FunctionStub] = {}
         if function_stubs is not None:
             self.function_stubs = {stub.name: stub for stub in function_stubs}
+        
         self.class_stubs: Dict[str, ClassStub] = {}
         if class_stubs is not None:
             self.class_stubs = {stub.name: stub for stub in class_stubs}
+        
         self.imports_stub = imports_stub if imports_stub else ImportBlockStub()
-        self.typed_dict_class_stubs: List[ClassStub] = []
-        if typed_dict_class_stubs is not None:
-            self.typed_dict_class_stubs = list(typed_dict_class_stubs)
+        
+        self.typed_dict_class_stubs = typed_dict_class_stubs if typed_dict_class_stubs else []
 
     def render(self) -> str:
-        parts = []
-        if self.imports_stub.imports:
-            parts.append(self.imports_stub.render())
-        for typed_dict_class_stub in sorted(
-            self.typed_dict_class_stubs, key=lambda s: s.name
-        ):
-            parts.append(typed_dict_class_stub.render())
-        for func_stub in sorted(self.function_stubs.values(), key=lambda s: s.name):
-            parts.append(func_stub.render())
-        for class_stub in sorted(self.class_stubs.values(), key=lambda s: s.name):
-            parts.append(class_stub.render())
-        return "\n\n\n".join(parts)
+        parts = [
+            self.imports_stub.render(),
+            *[
+                stub.render() for _, stub in sorted(self.function_stubs.items())
+            ],
+            *[
+                stub.render() for _, stub in sorted(self.class_stubs.items())
+            ],
+            *[
+                stub.render() for stub in sorted(self.typed_dict_class_stubs, key=lambda stub: stub.name)
+            ],
+        ]
+        return "\n\n".join(part for part in parts if part)
 
     def __repr__(self) -> str:
-        return "ModuleStub(%s, %s, %s, %s)" % (
+        return "ModuleStub(functions=%s, classes=%s, imports=%s, typed_dicts=%s)" % (
             tuple(self.function_stubs.values()),
             tuple(self.class_stubs.values()),
             repr(self.imports_stub),
