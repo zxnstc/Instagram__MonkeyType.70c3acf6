@@ -156,36 +156,38 @@ def get_imports_for_signature(sig: inspect.Signature) -> ImportMap:
     return imports
 
 
-def update_signature_args(
-    sig: inspect.Signature,
-    arg_types: Dict[str, type],
-    has_self: bool,
-    existing_annotation_strategy: ExistingAnnotationStrategy = ExistingAnnotationStrategy.REPLICATE,
-) -> inspect.Signature:
+def update_signature_args(sig: inspect.Signature, arg_types: Dict[str, type
+    ], has_self: bool, existing_annotation_strategy:
+    ExistingAnnotationStrategy=ExistingAnnotationStrategy.REPLICATE
+    ) -> inspect.Signature:
     """Update argument annotations with the supplied types"""
-    params = []
-    for arg_idx, name in enumerate(sig.parameters):
-        param = sig.parameters[name]
-        typ = arg_types.get(name)
-        typ = inspect.Parameter.empty if typ is None else typ
-        is_self = has_self and arg_idx == 0
-        annotated = param.annotation is not inspect.Parameter.empty
-        if (
-            annotated
-            and existing_annotation_strategy == ExistingAnnotationStrategy.OMIT
-        ):
-            # generate no annotation for already-annotated args when generating
-            # a stub to apply, avoiding the possibility of "incompatible
-            # annotation" errors
-            param = param.replace(annotation=inspect.Parameter.empty)
-        # Don't touch existing annotations unless asked to ignore them
-        if not is_self and (
-            (existing_annotation_strategy == ExistingAnnotationStrategy.IGNORE)
-            or not annotated
-        ):
-            param = param.replace(annotation=typ)
-        params.append(param)
-    return sig.replace(parameters=params)
+
+    new_params = []
+    params = list(sig.parameters.values())
+    
+    # If there's 'self', we skip annotating the first argument
+    start_idx = 1 if has_self and params and params[0].name == 'self' else 0
+
+    for param in params[start_idx:]:
+        # Get potential new annotation
+        new_anno = arg_types.get(param.name, inspect.Parameter.empty)
+        
+        if param.annotation is not inspect.Parameter.empty:
+            if existing_annotation_strategy == ExistingAnnotationStrategy.REPLICATE:
+                new_anno = param.annotation
+            elif existing_annotation_strategy == ExistingAnnotationStrategy.OMIT:
+                new_anno = inspect.Parameter.empty
+
+        # Create new parameter with updated annotation
+        new_param = param.replace(annotation=new_anno if new_anno is not inspect.Parameter.empty else param.annotation)
+        new_params.append(new_param)
+    
+    # Add the "self" parameter back if we started skipping it
+    if start_idx == 1:
+        new_params.insert(0, params[0])
+    
+    # Return the new signature
+    return sig.replace(parameters=new_params)
 
 
 def update_signature_return(
