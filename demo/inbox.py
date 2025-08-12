@@ -118,11 +118,6 @@ class FollowersAggregator(AggregatorInterface[FollowedEvent]):
 
 class Inbox:
 
-    def __init__(self, user: User, repo: RepoInterface) -> None:
-        self.user = user
-        self.repo = repo
-        self.events = self.repo.get_inbox_events_for_user_id(self.user.id)
-
     def aggregate(self):
         aggregators: List[AggregatorInterface] = [
             CommentsAggregator(self.repo),
