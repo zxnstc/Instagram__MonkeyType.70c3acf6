@@ -45,15 +45,10 @@ if TYPE_CHECKING:
 
 def module_path(path: str) -> Tuple[str, Optional[str]]:
     """Parse <module>[:<qualname>] into its constituent parts."""
-    parts = path.split(":", 1)
-    module = parts.pop(0)
-    qualname = parts[0] if parts else None
-    if os.sep in module:  # Smells like a path
-        raise argparse.ArgumentTypeError(
-            f"{module} does not look like a valid Python import path"
-        )
-
-    return module, qualname
+    parts = path.split(':', 1)
+    module = parts[0]
+    qualname = parts[1] if len(parts) > 1 else None
+    return (module, qualname)
 
 
 def module_path_with_qualname(path: str) -> Tuple[str, str]:
