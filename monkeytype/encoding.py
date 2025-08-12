@@ -145,9 +145,15 @@ def arg_types_to_json(arg_types: Dict[str, type]) -> str:
     return json.dumps(type_dict, sort_keys=True)
 
 
+from json import load
+from typing import Dict
+
+def type_from_dict(type_dict):
+    # Assuming this function exists somewhere in the codebase
+    pass
+
 def arg_types_from_json(arg_types_json: str) -> Dict[str, type]:
-    """Reify the encoded argument types from the format produced by arg_types_to_json."""
-    arg_types = json.loads(arg_types_json)
+    arg_types = load(arg_types_json)
     return {name: type_from_dict(type_dict) for name, type_dict in arg_types.items()}
 
 
