@@ -225,27 +225,32 @@ def apply_stub_handler(
     print(source_with_types, file=stdout)
 
 
-def get_diff(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
-) -> Optional[str]:
-    args.existing_annotation_strategy = ExistingAnnotationStrategy.REPLICATE
-    stub = get_stub(args, stdout, stderr)
+def get_diff(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> Optional[str]:
+    module, _qualname = args.module_path
+
+    # Stub considering existing annotations
     args.existing_annotation_strategy = ExistingAnnotationStrategy.IGNORE
-    stub_ignore_anno = get_stub(args, stdout, stderr)
-    if stub is None or stub_ignore_anno is None:
+    stub_with_annotations = get_stub(args, stdout, stderr)
+    if stub_with_annotations is None:
         return None
-    diff = []
-    seq1 = (s + "\n" for s in stub.render().split("\n\n\n"))
-    seq2 = (s + "\n" for s in stub_ignore_anno.render().split("\n\n\n"))
-    for stub1, stub2 in zip(seq1, seq2):
-        if stub1 != stub2:
-            stub_diff = "".join(
-                difflib.ndiff(
-                    stub1.splitlines(keepends=True), stub2.splitlines(keepends=True)
-                )
-            )
-            diff.append(stub_diff[:-1])
-    return "\n\n\n".join(diff)
+    stub_with_annotations_rendered = stub_with_annotations.render()
+
+    # Stub ignoring existing annotations (default behavior)
+    args.existing_annotation_strategy = ExistingAnnotationStrategy.REPLICATE
+    stub_without_annotations = get_stub(args, stdout, stderr)
+    if stub_without_annotations is None:
+        return None
+    stub_without_annotations_rendered = stub_without_annotations.render()
+
+    # Create the diff
+    diff = difflib.unified_diff(
+        stub_without_annotations_rendered.splitlines(),
+        stub_with_annotations_rendered.splitlines(),
+        lineterm="",
+        fromfile="Without Existing Annotations",
+        tofile="With Existing Annotations"
+    )
+    return "\n".join(diff)
 
 
 def print_stub_handler(
