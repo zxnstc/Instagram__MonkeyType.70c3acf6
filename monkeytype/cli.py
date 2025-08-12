@@ -203,26 +203,34 @@ def apply_stub_using_libcst(
     return transformed_source_module.code
 
 
-def apply_stub_handler(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
-) -> None:
+def apply_stub_handler(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> None:
+    module, _ = args.module_path
+
+    if importlib.util.find_spec(module) is None:
+        raise argparse.ArgumentTypeError(f"{module} not found")
+
+    module_path = importlib.util.find_spec(module).origin
+    if not module_path:
+        raise HandlerError(f"Could not find path for module {module}")
+
+    with open(module_path, "rt") as src_file:
+        source = src_file.read()
+
     stub = get_stub(args, stdout, stderr)
     if stub is None:
         complain_about_no_traces(args, stderr)
         return
-    module = args.module_path[0]
-    mod = importlib.import_module(module)
 
-    source_path = Path(inspect.getfile(mod))
-    source_with_types = apply_stub_using_libcst(
-        stub=stub.render(),
-        source=source_path.read_text(),
-        overwrite_existing_annotations=args.existing_annotation_strategy
-        == ExistingAnnotationStrategy.IGNORE,
-        confine_new_imports_in_type_checking_block=args.pep_563,
+    overwrite_existing_annotations = (args.existing_annotation_strategy == ExistingAnnotationStrategy.OMIT)
+    updated_src = apply_stub_using_libcst(
+        stub.render(),
+        source,
+        overwrite_existing_annotations,
+        args.pep_563
     )
-    source_path.write_text(source_with_types)
-    print(source_with_types, file=stdout)
+
+    with open(module_path, "wt") as src_file:
+        src_file.write(updated_src)
 
 
 def get_diff(
