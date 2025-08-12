@@ -26,26 +26,53 @@ from models import (
 class CommentsAggregator(AggregatorInterface[CommentedEvent]):
     type = EventType.COMMENTED
 
-    def __init__(self, repo: RepoInterface) -> None:
-        self.events: List[CommentedEvent] = []
+    def __init__(self, repo: RepoInterface) ->None:
+        # Initialize dictionary to store commented events grouped by feed entry ID
+        self.events_by_feedentry_id: Dict[FeedEntryId, List[CommentedEvent]] = {}
+        # Initialize set to store unique user IDs of commenters
         self.user_ids: Set[UserId] = set()
+        # Call the superclass initializer
         super().__init__(repo)
 
     def add(self, event):
-        self.events.append(event)
+        # Group events by feedentry_id
+        self.events_by_feedentry_id.setdefault(event.feedentry_id, []).append(event)
+        # Add commenter to the set of user IDs
         self.user_ids.add(event.commenter_id)
 
     def aggregate(self):
+        # Get feed entries and users data from repository
+        feedentries_by_id = self.repo.get_feed_entries_by_ids(
+            self.events_by_feedentry_id.keys()
+        )
         users_by_id = self.repo.get_users_by_ids(self.user_ids)
 
+        # Create aggregated items with description text
         return [
             AggregatedItem(
                 type=self.type,
-                text=f"{users_by_id[e.commenter_id].name} commented on your post.",
-                published=e.published,
+                text=self._describe(events, feedentries_by_id[fid], users_by_id),
+                published=max(e.published for e in events),
             )
-            for e in self.events
+            for fid, events in self.events_by_feedentry_id.items()
         ]
+
+    def _describe(self, events, feedentry, users_by_id: Dict[UserId, User]):
+        # Describe the comment activity using user names and post information
+        users = [users_by_id[e.commenter_id].name for e in events]
+        post_name = f'"{feedentry.caption}"'
+
+        if len(users) == 1:
+            return f"{users[0]} commented on your post {post_name}."
+
+        elif len(users) == 2:
+            return f"{users[0]} and {users[1]} commented on your post {post_name}."
+
+        else:
+            return (
+                f"{users[0]}, {users[1]} and {len(users) - 2} others "
+                f"commented on your post {post_name}."
+            )
 
 
 class LikesAggregator(AggregatorInterface[LikedEvent]):
