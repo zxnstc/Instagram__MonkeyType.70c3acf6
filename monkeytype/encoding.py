@@ -58,30 +58,27 @@ def type_to_dict(typ: type) -> TypeDict:
     """
     if is_typed_dict(typ):
         return typed_dict_to_dict(typ)
+    
+    module = typ.__module__
+    qualname = typ.__qualname__
 
-    # Union and Any are special cases that aren't actually types.
-    if is_union(typ):
-        qualname = "Union"
-    elif is_any(typ):
-        qualname = "Any"
-    elif is_generic(typ):
-        qualname = qualname_of_generic(typ)
-    else:
-        qualname = typ.__qualname__
-    d: TypeDict = {
-        "module": typ.__module__,
-        "qualname": qualname,
+    # Check for hidden built-in types
+    if module == 'builtins' and qualname in _HIDDEN_BUILTIN_TYPES:
+        module = 'builtins'
+        qualname = next(name for name, t in _HIDDEN_BUILTIN_TYPES.items() if t is typ)
+
+    # Handle generic types potentially
+    elem_types = []
+    if is_generic(typ):
+        # Extract the __parameters__ for generics and convert using type_to_dict
+        if hasattr(typ, '__args__') and typ.__args__ is not None:
+            elem_types = [type_to_dict(arg) for arg in typ.__args__]
+    
+    return {
+        'module': module,
+        'qualname': qualname,
+        'elem_types': elem_types or None
     }
-    elem_types = getattr(typ, "__args__", None)
-    # In Python < 3.9, bare generics still have args
-    is_bare_generic = typ in {Dict, List, Tuple}
-    if not is_bare_generic and elem_types is not None and is_generic(typ):
-        # empty typing.Tuple is weird; the spec says it should be Tuple[()],
-        # which results in __args__ of `((),)` pre-Python 3.11
-        if elem_types == ((),):
-            elem_types = ()
-        d["elem_types"] = [type_to_dict(t) for t in elem_types]
-    return d
 
 
 _HIDDEN_BUILTIN_TYPES: Dict[str, type] = {
