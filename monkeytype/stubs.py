@@ -390,24 +390,22 @@ def render_parameter(param: inspect.Parameter) -> str:
 
     TODO: push a patch upstream so we don't have to do this on Python 3.x.
     """
-    kind = param.kind
+    # Start with the parameter's name
     formatted = param.name
 
-    # Add annotation and default value
+    # Add the annotation, if present
     if param.annotation is not inspect.Parameter.empty:
-        anno = param.annotation
-        if not _is_optional(anno) and param.default is None:
-            anno = Optional[anno]
-        rendered = render_annotation(anno)
-        formatted = "{}: {}".format(formatted, rendered)
+        formatted += ': ' + render_annotation(param.annotation)
 
+    # Add default value, if present
     if param.default is not inspect.Parameter.empty:
-        formatted = "{} = ...".format(formatted)
+        formatted += ' = ' + repr(param.default)
 
-    if kind == inspect.Parameter.VAR_POSITIONAL:
-        formatted = "*" + formatted
-    elif kind == inspect.Parameter.VAR_KEYWORD:
-        formatted = "**" + formatted
+    # Handle special cases for parameter kind
+    if param.kind == inspect.Parameter.VAR_POSITIONAL:
+        formatted = '*' + formatted
+    elif param.kind == inspect.Parameter.VAR_KEYWORD:
+        formatted = '**' + formatted
 
     return formatted
 
