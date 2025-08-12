@@ -36,12 +36,15 @@ class CommentsAggregator(AggregatorInterface[CommentedEvent]):
         self.user_ids.add(event.commenter_id)
 
     def aggregate(self):
+        feedentries_by_id = self.repo.get_feed_entries_by_ids(
+            e.feedentry_id for e in self.events
+        )
         users_by_id = self.repo.get_users_by_ids(self.user_ids)
 
         return [
             AggregatedItem(
                 type=self.type,
-                text=f"{users_by_id[e.commenter_id].name} commented on your post.",
+                text=f"{users_by_id[e.commenter_id].name} commented on your post \"{feedentries_by_id[e.feedentry_id].caption}\".",
                 published=e.published,
             )
             for e in self.events
