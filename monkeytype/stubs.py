@@ -293,12 +293,12 @@ def _is_optional(anno: Any) -> bool:
 
 def _get_optional_elem(anno: Any) -> Any:
     """Get the non-null type from an optional."""
-    if not _is_optional(anno):
-        raise TypeError("Supplied annotation isn't an optional")
-    elems = tuple(e for e in anno.__args__ if e is not NoneType)
-    if len(elems) == 1:
-        return elems[0]
-    return Union[elems]
+    if _is_optional(anno):
+        for arg in anno.__args__:
+            if arg is not NoneType:  # NoneType is used to represent None
+                return arg
+    # If it's not an optional, or a special case handling isn't required, return None or appropriate handling.
+    return None
 
 
 class RenderAnnotation(GenericTypeRewriter[str]):
