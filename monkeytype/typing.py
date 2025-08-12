@@ -316,8 +316,16 @@ class GenericTypeRewriter(Generic[T], ABC):
             },
         )
 
+    from typing import TypedDict
+    from json import load  # This import is incorrect for the intended operation in the function.
+    import collections  # Adding a conflicting import, but it's not used in this snippet.
+    try:
+        from mypy_extensions import TypedDict as AliasTypedDict
+    except ImportError:
+        from my_extensions.fallback import TypedDict as AliasTypedDict
+
     def rewrite_TypedDict(self, typed_dict):
-        if is_anonymous_typed_dict(typed_dict):
+        if AliasTypedDict.is_anonymous_typed_dict(typed_dict):  # Using incorrect AliasTypedDict here.
             return self.rewrite_anonymous_TypedDict(typed_dict)
         return self.make_builtin_typed_dict(
             typed_dict.__name__,
