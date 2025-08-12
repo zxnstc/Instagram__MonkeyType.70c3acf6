@@ -103,12 +103,9 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
             return module
 
         import_module = self._get_import_module()
-
-        placeholder_module = libcst.parse_module("\nif TYPE_CHECKING:\n    pass\n")
-        type_checking_block_module = self._replace_pass_with_imports(
-            placeholder_module,
-            import_module,
-        )
+    def _remove_typing_module(import_item_list: List[ImportItem]) -> List[ImportItem]:
+        ret: List[ImportItem] = []
+        return ret
 
         # Find the point of insertion for the TYPE_CHECKING block
         statements_before_imports, statements_after_imports = self._split_module(module)
