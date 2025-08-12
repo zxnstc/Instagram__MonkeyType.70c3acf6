@@ -83,16 +83,22 @@ def __are_typed_dict_types_equal(type1: type, type2: type) -> bool:
     """Return true if the two TypedDicts are equal.
     Doing this explicitly because
     TypedDict('Foo', {'a': int}) != TypedDict('Foo', {'a': int})."""
-
-    if not is_typed_dict(type2):
+    # Ensure both types are TypedDicts
+    if not (is_typed_dict(type1) and is_typed_dict(type2)):
         return False
-    total1 = getattr(type1, "__total__", True)
-    total2 = getattr(type2, "__total__", True)
-    return (
-        type1.__name__ == type2.__name__
-        and total1 == total2
-        and type1.__annotations__ == type2.__annotations__
-    )
+    
+    # Check if both TypedDicts have the same required keys and their types
+    if type1.__required_keys__ != type2.__required_keys__:
+        return False
+    if type1.__optional_keys__ != type2.__optional_keys__:
+        return False
+    
+    # Verify that the type annotations (mapping keys to types) are equal
+    if type1.__annotations__ != type2.__annotations__:
+        return False
+    
+    # All checks pass, TypedDicts are structurally equal
+    return True
 
 
 def types_equal(typ: type, other_type: type) -> bool:
