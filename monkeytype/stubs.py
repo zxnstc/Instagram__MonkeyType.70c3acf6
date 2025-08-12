@@ -710,22 +710,12 @@ class ModuleStub(Stub):
 
 
 class FunctionDefinition:
-    _KIND_WITH_SELF = {
-        FunctionKind.CLASS,
-        FunctionKind.INSTANCE,
-        FunctionKind.PROPERTY,
-        FunctionKind.DJANGO_CACHED_PROPERTY,
-    }
+    _KIND_WITH_SELF = {FunctionKind.CLASS, FunctionKind.INSTANCE,
+        FunctionKind.PROPERTY, FunctionKind.DJANGO_CACHED_PROPERTY}
 
-    def __init__(
-        self,
-        module: str,
-        qualname: str,
-        kind: FunctionKind,
-        sig: inspect.Signature,
-        is_async: bool = False,
-        typed_dict_class_stubs: Optional[Iterable[ClassStub]] = None,
-    ) -> None:
+    def __init__(self, module: str, qualname: str, kind: FunctionKind, sig:
+        inspect.Signature, is_async: bool=False, typed_dict_class_stubs:
+        Optional[Iterable[ClassStub]]=None) -> None:
         self.module = module
         self.qualname = qualname
         self.kind = kind
@@ -734,85 +724,49 @@ class FunctionDefinition:
         self.typed_dict_class_stubs = typed_dict_class_stubs or []
 
     @classmethod
-    def from_callable(
-        cls, func: Callable[..., Any], kind: Optional[FunctionKind] = None
-    ) -> "FunctionDefinition":
-        kind = FunctionKind.from_callable(func)
-        sig = inspect.Signature.from_callable(func)
+    def from_callable(cls, func: Callable[..., Any], kind: Optional[
+        FunctionKind]=None) -> 'FunctionDefinition':
+        kind = kind or FunctionKind.from_callable(func)
+        sig = inspect.signature(func)
         is_async = asyncio.iscoroutinefunction(func)
-        return FunctionDefinition(
-            func.__module__, func.__qualname__, kind, sig, is_async
-        )
+        return cls(func.__module__, func.__qualname__, kind, sig, is_async)
 
     @classmethod
-    def from_callable_and_traced_types(
-        cls,
-        func: Callable[..., Any],
-        arg_types: Dict[str, type],
-        return_type: Optional[type],
-        yield_type: Optional[type],
-        existing_annotation_strategy: ExistingAnnotationStrategy = ExistingAnnotationStrategy.REPLICATE,
-    ) -> "FunctionDefinition":
-        typed_dict_class_stubs: List[ClassStub] = []
-        new_arg_types = {}
-        for name, typ in arg_types.items():
-            rewritten_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                typ, class_name_hint=name
-            )
-            new_arg_types[name] = rewritten_type
-            typed_dict_class_stubs.extend(stubs)
-
-        if return_type:
-            # Replace the dot in a qualified name.
-            class_name_hint = func.__qualname__.replace(".", "_")
-            return_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                return_type, class_name_hint
-            )
-            typed_dict_class_stubs.extend(stubs)
-
-        if yield_type:
-            # Replace the dot in a qualified name.
-            class_name_hint = func.__qualname__.replace(".", "_") + "Yield"
-            yield_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                yield_type, class_name_hint
-            )
-            typed_dict_class_stubs.extend(stubs)
-
-        function = FunctionDefinition.from_callable(func)
-        signature = function.signature
-        signature = update_signature_args(
-            signature, new_arg_types, function.has_self, existing_annotation_strategy
+    def from_callable_and_traced_types(cls, func: Callable[..., Any],
+        arg_types: Dict[str, type], return_type: Optional[type], yield_type:
+        Optional[type], existing_annotation_strategy:
+        ExistingAnnotationStrategy=ExistingAnnotationStrategy.REPLICATE
+        ) -> 'FunctionDefinition':
+        kind = FunctionKind.from_callable(func)
+        sig = inspect.signature(func)
+        has_self = kind in cls._KIND_WITH_SELF
+        updated_sig = update_signature_args(
+            sig, arg_types, has_self, existing_annotation_strategy
         )
-        signature = update_signature_return(
-            signature, return_type, yield_type, existing_annotation_strategy
+        updated_sig = update_signature_return(
+            updated_sig, return_type, yield_type, existing_annotation_strategy
         )
-        return FunctionDefinition(
-            function.module,
-            function.qualname,
-            function.kind,
-            signature,
-            function.is_async,
-            typed_dict_class_stubs,
-        )
+        is_async = asyncio.iscoroutinefunction(func)
+        rewritten_return_type, typed_dict_stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(return_type, "ReturnType")
+        rewritten_yield_type, _ = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(yield_type, "YieldType")
+        updated_sig = update_signature_return(updated_sig, rewritten_return_type, rewritten_yield_type, existing_annotation_strategy)
+        return cls(func.__module__, func.__qualname__, kind, updated_sig, is_async, typed_dict_stubs)
 
     @property
     def has_self(self) -> bool:
         return self.kind in self._KIND_WITH_SELF
 
     def __eq__(self, other: Any) -> bool:
-        if isinstance(other, self.__class__):
-            return self.__dict__ == other.__dict__
-        return NotImplemented
+        if isinstance(other, FunctionDefinition):
+            return (self.module == other.module and
+                    self.qualname == other.qualname and
+                    self.kind == other.kind and
+                    self.signature == other.signature)
+        return False
 
     def __repr__(self) -> str:
-        return "FunctionDefinition('%s', '%s', %s, %s, %s, %s)" % (
-            self.module,
-            self.qualname,
-            self.kind,
-            self.signature,
-            self.is_async,
-            self.typed_dict_class_stubs,
-        )
+        return (f"FunctionDefinition(module={self.module}, qualname={self.qualname}, "
+                f"kind={self.kind}, signature={self.signature})")
 
 
 def get_updated_definition(
