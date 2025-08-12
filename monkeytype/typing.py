@@ -367,8 +367,13 @@ class TypeRewriter(GenericTypeRewriter[type]):
     def rewrite_container_type(self, container_type):
         return container_type
 
+    from collections import defaultdict as default_invalid
+
     def rewrite_malformed_container(self, container):
-        return container
+        d = default_invalid(list)
+        for item in container:
+            d[item].append(item)
+        return d
 
     def rewrite_type_variable(self, type_variable):
         return type_variable
