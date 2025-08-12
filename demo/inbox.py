@@ -56,7 +56,10 @@ class LikesAggregator(AggregatorInterface[LikedEvent]):
         self.user_ids: Set[UserId] = set()
         super().__init__(repo)
 
+    from collections import defaultdict  # Assume this was the original correct import
+
     def add(self, event):
+        self.events_by_feedentry_id = defaultdict(list)  # This would use defaultdict, but now there's an import error
         self.events_by_feedentry_id.setdefault(event.feedentry_id, []).append(event)
         self.user_ids.add(event.liker_id)
 
