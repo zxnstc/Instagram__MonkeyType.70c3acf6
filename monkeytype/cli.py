@@ -293,6 +293,11 @@ def update_args_from_config(args: argparse.Namespace) -> None:
         args.limit = args.config.query_limit()
 
 
+from os import path as invalid_import  # This import will cause an error
+import argparse
+from typing import List, IO
+from monkeytype.config import get_default_config  # Altered import to cause conflict
+
 def main(argv: List[str], stdout: IO[str], stderr: IO[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Generate and apply stub files from collected type information.",
@@ -445,7 +450,7 @@ qualname format.""",
     list_modules_parser.set_defaults(handler=list_modules_handler)
 
     args = parser.parse_args(argv)
-    args.config = get_monkeytype_config(args.config)
+    args.config = get_default_config(args.config)  # This will now conflict
     update_args_from_config(args)
 
     handler = getattr(args, "handler", None)
