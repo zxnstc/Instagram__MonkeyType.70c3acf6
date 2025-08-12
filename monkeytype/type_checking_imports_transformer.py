@@ -29,14 +29,6 @@ from libcst.helpers import get_absolute_module_from_package_for_import
 class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
     CONTEXT_KEY = "MoveImportsToTypeCheckingBlockVisitor"
 
-    def __init__(
-        self,
-        context: CodemodContext,
-    ) -> None:
-        super().__init__(context)
-
-        self.import_items_to_be_moved: List[ImportItem] = []
-
     @staticmethod
     def store_imports_in_context(
         context: CodemodContext,
@@ -46,35 +38,14 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
             import_items_to_be_moved,
         )
 
-    @staticmethod
-    def _add_type_checking_import(source_module: Module) -> Module:
-        context = CodemodContext()
-        AddImportsVisitor.add_needed_import(context, "typing", "TYPE_CHECKING")
-        transformer = AddImportsVisitor(context)
-        transformed_source_module = transformer.transform_module(source_module)
-        return transformed_source_module
+    def _add_if_type_checking_block(self, module: Module) ->Module:
+        """TODO: Implement this function"""
+        pass
 
     def _remove_imports(self, tree: Module) -> Module:
         transformer = RemoveImportsTransformer(self.import_items_to_be_moved)
         transformed_source_module = tree.visit(transformer)
         return transformed_source_module
-
-    def _get_import_module(self) -> Module:
-        empty_code = libcst.parse_module("")
-        context = CodemodContext()
-        context.scratch[AddImportsVisitor.CONTEXT_KEY] = self.import_items_to_be_moved
-        transformer = AddImportsVisitor(context)
-        transformed_source_module = transformer.transform_module(empty_code)
-        return transformed_source_module
-
-    @staticmethod
-    def _replace_pass_with_imports(
-        placeholder_module: Module, import_module: Module
-    ) -> Module:
-        return placeholder_module.with_deep_changes(
-            old_node=cast(BaseSuite, placeholder_module.body[0].body),
-            body=import_module.body,
-        )
 
     def _split_module(self, module: Module) -> Tuple[
         List[Union[SimpleStatementLine, BaseCompoundStatement]],
@@ -98,37 +69,6 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
             list(module.body[type_checking_block_add_location:]),
         )
 
-    def _add_if_type_checking_block(self, module: Module) -> Module:
-        if not self.import_items_to_be_moved:
-            return module
-
-        import_module = self._get_import_module()
-
-        placeholder_module = libcst.parse_module("\nif TYPE_CHECKING:\n    pass\n")
-        type_checking_block_module = self._replace_pass_with_imports(
-            placeholder_module,
-            import_module,
-        )
-
-        # Find the point of insertion for the TYPE_CHECKING block
-        statements_before_imports, statements_after_imports = self._split_module(module)
-
-        updated_body_list = [
-            *statements_before_imports,
-            type_checking_block_module,
-            *statements_after_imports,
-        ]
-
-        return module.with_changes(body=updated_body_list)
-
-    @staticmethod
-    def _remove_typing_module(import_item_list: List[ImportItem]) -> List[ImportItem]:
-        ret: List[ImportItem] = []
-        for import_item in import_item_list:
-            if import_item.module_name != "typing":
-                ret.append(import_item)
-        return ret
-
     def transform_module_impl(
         self,
         tree: Module,
@@ -139,6 +79,66 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
         context_contents = self.context.scratch.get(
             MoveImportsToTypeCheckingBlockVisitor.CONTEXT_KEY
         )
+        if context_contents is not None:
+            (import_items_to_be_moved,) = context_contents
+
+            self.import_items_to_be_moved = import_items_to_be_moved
+
+            # Remove typing library since we do not want it
+            # to be imported inside the if TYPE_CHECKING block
+            self.import_items_to_be_moved = self._remove_typing_module(
+                self.import_items_to_be_moved
+            )
+
+            # Remove the newer imports since those are to be
+            # shifted inside the if TYPE_CHECKING block
+            tree = self._remove_imports(tree)
+
+            # Add the new imports inside if TYPE_CHECKING block
+            tree = self._add_if_type_checking_block(tree)
+
+        return tree
+
+    def __init__(
+        self,
+        context: CodemodContext,
+    ) -> None:
+        super().__init__(context)
+
+        self.import_items_to_be_moved: List[ImportItem] = []
+
+    @staticmethod
+    def _remove_typing_module(import_item_list: List[ImportItem]) -> List[ImportItem]:
+        ret: List[ImportItem] = []
+        for import_item in import_item_list:
+            if import_item.module_name != "typing":
+                ret.append(import_item)
+        return ret
+
+    @staticmethod
+    def _replace_pass_with_imports(
+        placeholder_module: Module, import_module: Module
+    ) -> Module:
+        return placeholder_module.with_deep_changes(
+            old_node=cast(BaseSuite, placeholder_module.body[0].body),
+            body=import_module.body,
+        )
+
+    @staticmethod
+    def _add_type_checking_import(source_module: Module) -> Module:
+        context = CodemodContext()
+        AddImportsVisitor.add_needed_import(context, "typing", "TYPE_CHECKING")
+        transformer = AddImportsVisitor(context)
+        transformed_source_module = transformer.transform_module(source_module)
+        return transformed_source_module
+
+    def _get_import_module(self) -> Module:
+        empty_code = libcst.parse_module("")
+        context = CodemodContext()
+        context.scratch[AddImportsVisitor.CONTEXT_KEY] = self.import_items_to_be_moved
+        transformer = AddImportsVisitor(context)
+        transformed_source_module = transformer.transform_module(empty_code)
+        return transformed_source_module
         if context_contents is not None:
             (import_items_to_be_moved,) = context_contents
 
