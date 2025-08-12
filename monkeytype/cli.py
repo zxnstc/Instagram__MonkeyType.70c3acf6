@@ -248,20 +248,14 @@ def get_diff(
     return "\n\n\n".join(diff)
 
 
-def print_stub_handler(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
-) -> None:
-    output, file = None, stdout
-    if args.diff:
-        output = get_diff(args, stdout, stderr)
-    else:
-        stub = get_stub(args, stdout, stderr)
-        if stub is not None:
-            output = stub.render()
-    if output is None:
+def print_stub_handler(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> None:
+    stub = get_stub(args, stdout, stderr)
+    if stub is None:
         complain_about_no_traces(args, stderr)
         return
-    print(output, file=file)
+    if args.sample_count:
+        display_sample_count(stub.traces, stderr)
+    print(stub.render(), file=stdout)
 
 
 def list_modules_handler(
