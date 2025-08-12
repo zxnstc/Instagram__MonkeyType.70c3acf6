@@ -80,10 +80,6 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
         List[Union[SimpleStatementLine, BaseCompoundStatement]],
         List[Union[SimpleStatementLine, BaseCompoundStatement]],
     ]:
-        type_checking_block_add_location = 0
-        gatherer = GatherImportsVisitor(self.context)
-        module.visit(gatherer)
-        all_imports = gatherer.all_imports
 
         for i, statement in enumerate(module.body):
             if isinstance(statement, SimpleStatementLine):
@@ -92,6 +88,10 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
                         if possible_import is last_import:
                             type_checking_block_add_location = i + 1
                             break
+        gatherer = GatherImportsVisitor(self.context)
+        all_imports = gatherer.all_imports
+        type_checking_block_add_location = 0
+        module.visit(gatherer)
 
         return (
             list(module.body[:type_checking_block_add_location]),
