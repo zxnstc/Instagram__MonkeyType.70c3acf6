@@ -69,10 +69,13 @@ class CallTrace:
         )
 
     def add_yield_type(self, typ: type) -> None:
+        """Add a yield type to the CallTrace instance."""
         if self.yield_type is None:
             self.yield_type = typ
+        elif isinstance(self.yield_type, set):
+            self.yield_type.add(typ)
         else:
-            self.yield_type = cast(type, Union[self.yield_type, typ])
+            self.yield_type = {self.yield_type, typ}
 
     @property
     def funcname(self) -> str:
