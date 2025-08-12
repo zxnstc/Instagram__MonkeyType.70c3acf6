@@ -105,25 +105,39 @@ def type_from_dict(d: TypeDict) -> type:
         NameLookupError if we can't reify the specified type
         InvalidTypeError if the named type isn't actually a type
     """
-    module, qualname = d["module"], d["qualname"]
-    if d.get("is_typed_dict", False):
+    module_name = d["module"]
+    qualname = d["qualname"]
+
+    if d.get("is_typed_dict"):
         return typed_dict_from_dict(d)
-    if module == "builtins" and qualname in _HIDDEN_BUILTIN_TYPES:
-        typ = _HIDDEN_BUILTIN_TYPES[qualname]
-    else:
-        typ = get_name_in_module(module, qualname)
-    if not (isinstance(typ, type) or is_any(typ) or is_generic(typ)):
-        raise InvalidTypeError(
-            f"Attribute specified by '{qualname}' in module '{module}' "
-            f"is of type {type(typ)}, not type."
-        )
-    elem_type_dicts = d.get("elem_types")
-    if elem_type_dicts is not None and is_generic(typ):
-        elem_types = tuple(type_from_dict(e) for e in elem_type_dicts)
-        # mypy complains that a value of type `type` isn't indexable. That's
-        # true, but we know typ is a subtype that is indexable. Even checking
-        # with hasattr(typ, '__getitem__') doesn't help
-        typ = typ[elem_types]  # type: ignore[index]
+    
+    # Special case handling for Union and Any
+    if qualname == "Union":
+        elem_types = [type_from_dict(td) for td in d["elem_types"]]
+        return Union[tuple(elem_types)]
+    elif qualname == "Any":
+        return Any
+    
+    # Resolve the module and qualname to a type
+    try:
+        if module_name == "builtins" and qualname in _HIDDEN_BUILTIN_TYPES:
+            return _HIDDEN_BUILTIN_TYPES[qualname]
+        module = __import__(module_name, fromlist=[''])
+        typ = getattr(module, qualname, None)
+    except ImportError as e:
+        raise NameLookupError(f"Failed to import module {module_name}") from e
+    
+    if typ is None:
+        raise NameLookupError(f"Failed to resolve type for {module_name}.{qualname}")
+    
+    if not isinstance(typ, type):
+        raise InvalidTypeError(f"{module_name}.{qualname} is not a valid type")
+    
+    # If elem_types are present, it's a generic type so we extract type arguments
+    if "elem_types" in d:
+        elem_types = tuple(type_from_dict(elem_type_dict) for elem_type_dict in d["elem_types"])
+        return typ[elem_types]
+    
     return typ
 
 
