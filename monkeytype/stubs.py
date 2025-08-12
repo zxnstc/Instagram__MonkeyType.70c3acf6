@@ -635,27 +635,25 @@ class ReplaceTypedDictsWithStubs(TypeRewriter):
             )
         )
 
-    def rewrite_anonymous_TypedDict(self, typed_dict: type) -> ForwardRef:  # type: ignore[override]
+    def rewrite_anonymous_TypedDict(self, typed_dict: type) -> ForwardRef:
+        # Get the required and optional fields from the TypedDict description
+        required_fields = field_annotations(typed_dict)['required']
+        optional_fields = field_annotations(typed_dict)['optional']
+
+        # Merge all fields to rewrite
+        all_fields = {**required_fields, **optional_fields}
+
+        # Generate a class name based on the class_name_hint
         class_name = get_typed_dict_class_name(self._class_name_hint)
-        required_fields, optional_fields = field_annotations(typed_dict)
-        has_required_fields = len(required_fields) != 0
-        has_optional_fields = len(optional_fields) != 0
-        if not has_required_fields and not has_optional_fields:
-            raise Exception(
-                "Expected empty TypedDicts to be shrunk as Dict[Any, Any]"
-                " but got an empty TypedDict anyway"
-            )
-        elif has_required_fields and not has_optional_fields:
-            self._add_typed_dict_class_stub(required_fields, class_name)
-        elif not has_required_fields and has_optional_fields:
-            self._add_typed_dict_class_stub(optional_fields, class_name, total=False)
-        else:
-            self._add_typed_dict_class_stub(required_fields, class_name)
-            base_class_name = class_name
-            class_name = get_typed_dict_class_name(self._class_name_hint) + "NonTotal"
-            self._add_typed_dict_class_stub(
-                optional_fields, class_name, base_class_name, total=False
-            )
+
+        # Add a stub class for the anonymous TypedDict
+        self._add_typed_dict_class_stub(
+            fields=all_fields,
+            class_name=class_name,
+            total=not optional_fields  # if there are optional fields, `total` should be False
+        )
+
+        # Return a forward reference to the new typed dict class name
         return make_forward_ref(class_name)
 
     @staticmethod
