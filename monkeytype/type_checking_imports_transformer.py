@@ -48,11 +48,31 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
 
     @staticmethod
     def _add_type_checking_import(source_module: Module) -> Module:
-        context = CodemodContext()
-        AddImportsVisitor.add_needed_import(context, "typing", "TYPE_CHECKING")
-        transformer = AddImportsVisitor(context)
-        transformed_source_module = transformer.transform_module(source_module)
-        return transformed_source_module
+        # First, we need to check if there's an import from typing for TYPE_CHECKING already
+        # We use the GatherImportsVisitor to collect all imports in the source_module
+        gatherer = GatherImportsVisitor()
+        source_module.visit(gatherer)
+        all_imports = gatherer.all_imports
+
+        # We check if TYPE_CHECKING is already imported from typing
+        type_checking_import_needed = True
+        for import_stmt in all_imports:
+            if isinstance(import_stmt, ImportFrom) and import_stmt.module.value == "typing":
+                for name in import_stmt.names:
+                    if isinstance(name, ImportAlias) and name.name.value == "TYPE_CHECKING":
+                        type_checking_import_needed = False
+                        break
+
+        # If TYPE_CHECKING is not imported, we add the import
+        if type_checking_import_needed:
+            context = CodemodContext()
+            # This adds `from typing import TYPE_CHECKING` to the main module
+            AddImportsVisitor.add_needed_import(context, "typing", "TYPE_CHECKING")
+            transformed_source_module = source_module.visit(AddImportsVisitor(context))
+            return transformed_source_module
+    
+        # If TYPE_CHECKING is already imported, we simply return the existing module
+        return source_module
 
     def _remove_imports(self, tree: Module) -> Module:
         transformer = RemoveImportsTransformer(self.import_items_to_be_moved)
