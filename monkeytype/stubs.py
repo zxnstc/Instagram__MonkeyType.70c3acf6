@@ -496,48 +496,29 @@ class AttributeStub(Stub):
 
 
 class FunctionStub(Stub):
-    def __init__(
-        self,
-        name: str,
-        signature: inspect.Signature,
-        kind: FunctionKind,
-        strip_modules: Optional[Iterable[str]] = None,
-        is_async: bool = False,
-    ) -> None:
+
+    def __init__(self, name: str, signature: inspect.Signature, kind: FunctionKind, strip_modules: Optional[Iterable[str]]=None, is_async: bool=False) -> None:
         self.name = name
         self.signature = signature
         self.kind = kind
         self.strip_modules = strip_modules or []
         self.is_async = is_async
 
-    def render(self, prefix: str = "") -> str:
-        s = prefix
-        if self.is_async:
-            s += "async "
-        s += "def " + self.name
-        s += render_signature(self.signature, 120 - len(s), prefix) + ": ..."
-        # Yes, this is a horrible hack, but inspect.py gives us no way to
-        # specify the function that should be used to format annotations.
-        for module in self.strip_modules:
-            s = s.replace(module + ".", "")
+    def render(self, prefix: str='') -> str:
+        async_prefix = "async " if self.is_async else ""
+        kind_prefix = ""
         if self.kind == FunctionKind.CLASS:
-            s = prefix + "@classmethod\n" + s
+            kind_prefix = "@classmethod\n" + prefix
         elif self.kind == FunctionKind.STATIC:
-            s = prefix + "@staticmethod\n" + s
+            kind_prefix = "@staticmethod\n" + prefix
         elif self.kind == FunctionKind.PROPERTY:
-            s = prefix + "@property\n" + s
-        elif self.kind == FunctionKind.DJANGO_CACHED_PROPERTY:
-            s = prefix + "@cached_property\n" + s
-        return s
+            kind_prefix = "@property\n" + prefix
+
+        signature = render_signature(self.signature)
+        return f"{prefix}{kind_prefix}def {async_prefix}{self.name}{signature}: ..."
 
     def __repr__(self) -> str:
-        return "FunctionStub(%s, %s, %s, %s, %s)" % (
-            repr(self.name),
-            repr(self.signature),
-            repr(self.kind),
-            repr(self.strip_modules),
-            self.is_async,
-        )
+        return f"FunctionStub(name={self.name}, signature={self.signature}, kind={self.kind}, is_async={self.is_async})"
 
 
 class ClassStub(Stub):
