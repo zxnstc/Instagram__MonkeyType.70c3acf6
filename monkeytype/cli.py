@@ -107,39 +107,35 @@ def display_sample_count(traces: List[CallTrace], stderr: IO[str]) -> None:
         print(f"Annotation for {name} based on {count} call trace(s).", file=stderr)
 
 
-def get_stub(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
-) -> Optional[Stub]:
+def get_stub(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> Optional[Stub]:
+    # Extract module and qualname from args
     module, qualname = args.module_path
-    thunks = args.config.trace_store().filter(module, qualname, args.limit)
-    traces = []
-    failed_to_decode_count = 0
-    for thunk in thunks:
-        try:
-            traces.append(thunk.to_trace())
-        except MonkeyTypeError as mte:
-            if args.verbose:
-                print(f"WARNING: Failed decoding trace: {mte}", file=stderr)
-            failed_to_decode_count += 1
-    if failed_to_decode_count and not args.verbose:
-        print(
-            f"{failed_to_decode_count} traces failed to decode; use -v for details",
-            file=stderr,
-        )
+    
+    # Fetch traces using the config's trace_store
+    traces = args.config.trace_store().filter_traces(
+        module=module,
+        qualname=qualname,
+        limit=args.limit
+    )
+    
+    # In case there are no traces, report and return None
     if not traces:
         return None
-    rewriter = args.config.type_rewriter()
-    if args.disable_type_rewriting:
-        rewriter = NoOpRewriter()
-    stubs = build_module_stubs_from_traces(
-        traces,
-        args.config.max_typed_dict_size(),
-        existing_annotation_strategy=args.existing_annotation_strategy,
-        rewriter=rewriter,
-    )
+
+    # Display the count of traces if requested
     if args.sample_count:
         display_sample_count(traces, stderr)
-    return stubs.get(module, None)
+    
+    # Generate the stub using the collected traces
+    stub = build_module_stubs_from_traces(
+        traces,
+        existing_annotations=ExistingAnnotationStrategy.setup(
+            args.existing_annotation_strategy
+        ),
+        rewriter=NoOpRewriter()
+    )
+
+    return stub
 
 
 class HandlerError(Exception):
