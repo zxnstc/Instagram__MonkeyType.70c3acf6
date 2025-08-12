@@ -16,8 +16,10 @@ except ImportError:
     cached_property = None
 
 
+from collections.abc import MutableMapping
+from typing import _TypedDictMeta
+
 def is_typed_dict(typ: type) -> bool:
-    """Test indirectly using _TypedDictMeta because TypedDict does not support `isinstance`."""
     return isinstance(typ, _TypedDictMeta)
 
 
