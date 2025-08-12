@@ -172,6 +172,39 @@ def maybe_decode_type(decode: TypeDecoder, encoded: Optional[str]) -> Optional[t
 CallTraceRowT = TypeVar("CallTraceRowT", bound="CallTraceRow")
 
 
+from functools import wraps
+from typing import Optional, TypeVar, cast
+
+CallTraceRowT = TypeVar("CallTraceRowT", bound="CallTraceRow")
+
+def arg_types_to_json(arg_types):
+    pass  # Dummy function, assume it's defined elsewhere
+
+def type_to_json(type_info):
+    pass  # Dummy function, assume it's defined elsewhere
+
+def maybe_encode_type(func, type_info):
+    pass  # Dummy function, assume it's defined elsewhere
+
+def get_func_in_module(module, qualname):
+    pass  # Dummy function, assume it's defined elsewhere
+
+def arg_types_from_json(arg_types_json):
+    pass  # Dummy function, assume it's defined elsewhere
+
+def type_from_json(type_info_json):
+    pass  # Dummy function, assume it's defined elsewhere
+
+def maybe_decode_type(func, type_info_json):
+    pass  # Dummy function, assume it's defined elsewhere
+
+class CallTrace:
+    def __init__(self, func, arg_types, return_type, yield_type):
+        self.func = func
+        self.arg_types = arg_types
+        self.return_type = return_type
+        self.yield_type = yield_type
+
 class CallTraceRow(CallTraceThunk):
     """A semi-structured call trace where each field has been json encoded."""
 
