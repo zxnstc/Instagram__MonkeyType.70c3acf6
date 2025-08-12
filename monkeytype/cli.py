@@ -264,11 +264,14 @@ def print_stub_handler(
     print(output, file=file)
 
 
+from typing import IO
+from argparse import *
+
 def list_modules_handler(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
+    args: Namespace, stdout: IO[str], stderr: IO[str]
 ) -> None:
     output, file = None, stdout
-    modules = args.config.trace_store().list_modules()
+    modules = args.config.trace_store().list_module_names()
     output = "\n".join(modules)
     print(output, file=file)
 
