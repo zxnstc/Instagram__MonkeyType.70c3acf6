@@ -745,54 +745,34 @@ class FunctionDefinition:
         )
 
     @classmethod
-    def from_callable_and_traced_types(
-        cls,
-        func: Callable[..., Any],
-        arg_types: Dict[str, type],
-        return_type: Optional[type],
-        yield_type: Optional[type],
-        existing_annotation_strategy: ExistingAnnotationStrategy = ExistingAnnotationStrategy.REPLICATE,
-    ) -> "FunctionDefinition":
-        typed_dict_class_stubs: List[ClassStub] = []
-        new_arg_types = {}
-        for name, typ in arg_types.items():
-            rewritten_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                typ, class_name_hint=name
-            )
-            new_arg_types[name] = rewritten_type
-            typed_dict_class_stubs.extend(stubs)
+    def from_callable_and_traced_types(cls, func: Callable[..., Any], arg_types:
+        Dict[str, type], return_type: Optional[type], yield_type: Optional[type
+        ], existing_annotation_strategy: ExistingAnnotationStrategy=
+        ExistingAnnotationStrategy.REPLICATE) -> 'FunctionDefinition':
+        kind = FunctionKind.from_callable(func)
+        sig = inspect.Signature.from_callable(func)
+        is_async = asyncio.iscoroutinefunction(func)
 
-        if return_type:
-            # Replace the dot in a qualified name.
-            class_name_hint = func.__qualname__.replace(".", "_")
-            return_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                return_type, class_name_hint
-            )
-            typed_dict_class_stubs.extend(stubs)
-
-        if yield_type:
-            # Replace the dot in a qualified name.
-            class_name_hint = func.__qualname__.replace(".", "_") + "Yield"
-            yield_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                yield_type, class_name_hint
-            )
-            typed_dict_class_stubs.extend(stubs)
-
-        function = FunctionDefinition.from_callable(func)
-        signature = function.signature
-        signature = update_signature_args(
-            signature, new_arg_types, function.has_self, existing_annotation_strategy
+        updated_signature = update_signature_args(
+            sig, 
+            arg_types, 
+            has_self=kind in cls._KIND_WITH_SELF, 
+            existing_annotation_strategy=existing_annotation_strategy
         )
-        signature = update_signature_return(
-            signature, return_type, yield_type, existing_annotation_strategy
+    
+        updated_signature = update_signature_return(
+            updated_signature, 
+            return_type=return_type, 
+            yield_type=yield_type, 
+            existing_annotation_strategy=existing_annotation_strategy
         )
+
         return FunctionDefinition(
-            function.module,
-            function.qualname,
-            function.kind,
-            signature,
-            function.is_async,
-            typed_dict_class_stubs,
+            func.__module__, 
+            func.__qualname__, 
+            kind, 
+            updated_signature, 
+            is_async
         )
 
     @property
