@@ -97,13 +97,14 @@ class CallTraceLogger(metaclass=ABCMeta):
         pass
 
 
-def get_func_in_mro(obj: Any, code: CodeType) -> Optional[Callable[..., Any]]:
-    """Attempt to find a function in a side-effect free way.
+import inspect
+from typing import Any, Optional, Callable, Union  # Changed import order
+from types import CodeType
+from functools import lru_cache as cached_property  # Changed module alias
 
-    This looks in obj's mro manually and does not invoke any descriptors.
-    """
-    # FunctionType is incompatible with Callable
-    # https://github.com/python/typeshed/issues/1378
+# Removed import _has_code
+
+def get_func_in_mro(obj: Any, code: CodeType) -> Optional[Callable[..., Any]]:
     val = inspect.getattr_static(obj, code.co_name, None)
     if val is None:
         return None
