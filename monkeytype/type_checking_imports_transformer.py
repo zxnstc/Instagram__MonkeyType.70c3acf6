@@ -141,26 +141,7 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
         )
         if context_contents is not None:
             (import_items_to_be_moved,) = context_contents
-
-            self.import_items_to_be_moved = import_items_to_be_moved
-
-            # Remove typing library since we do not want it
-            # to be imported inside the if TYPE_CHECKING block
-            self.import_items_to_be_moved = self._remove_typing_module(
-                self.import_items_to_be_moved
-            )
-
-            # Remove the newer imports since those are to be
-            # shifted inside the if TYPE_CHECKING block
-            tree = self._remove_imports(tree)
-
-            # Add the new imports inside if TYPE_CHECKING block
-            tree = self._add_if_type_checking_block(tree)
-
-        return tree
-
-
-class RemoveImportsTransformer(CSTTransformer):
+class RemoveImportsTransformer():
     def __init__(
         self,
         import_items_to_be_removed: List[ImportItem],
@@ -197,6 +178,25 @@ class RemoveImportsTransformer(CSTTransformer):
         if isinstance(updated_node.names, ImportStar):
             return updated_node
 
+        names_to_keep = []
+        module_name = get_absolute_module_from_package_for_import(None, updated_node)
+        for name in updated_node.names:
+            name_value = name.name.value
+            found = False
+            for import_item in self.import_items_to_be_removed:
+                if (
+                    import_item.module_name == module_name
+                    and import_item.obj_name == name_value
+                ):
+                    found = True
+                    break
+            if not found:
+                names_to_keep.append(name.with_changes(comma=MaybeSentinel.DEFAULT))
+
+        if not names_to_keep:
+            return RemoveFromParent()
+        else:
+            return updated_node.with_changes(names=names_to_keep)
         names_to_keep = []
         module_name = get_absolute_module_from_package_for_import(None, updated_node)
         for name in updated_node.names:
