@@ -102,9 +102,9 @@ def get_monkeytype_config(path: str) -> Config:
 
 def display_sample_count(traces: List[CallTrace], stderr: IO[str]) -> None:
     """Print to stderr the number of traces each stub is based on."""
-    sample_counter = collections.Counter([t.funcname for t in traces])
-    for name, count in sample_counter.items():
-        print(f"Annotation for {name} based on {count} call trace(s).", file=stderr)
+    counts = collections.Counter(trace.funcname for trace in traces)
+    for funcname, count in counts.items():
+        print(f"{funcname}: {count} traces", file=stderr)
 
 
 def get_stub(
