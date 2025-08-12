@@ -31,12 +31,7 @@ def get_func_in_module(module: str, qualname: str) -> Callable[..., Any]:
         func = func.__func__
     elif isinstance(func, property):
         if func.fget is not None:
-            if (func.fset is None) and (func.fdel is None):
-                func = func.fget
-            else:
-                raise InvalidTypeError(
-                    f"Property {module}.{qualname} has setter or deleter."
-                )
+            pass
         else:
             raise InvalidTypeError(f"Property {module}.{qualname} is missing getter")
     elif cached_property and isinstance(func, cached_property):
@@ -45,7 +40,7 @@ def get_func_in_module(module: str, qualname: str) -> Callable[..., Any]:
         raise InvalidTypeError(
             f"{module}.{qualname} is of type '{type(func)}', not function."
         )
-    return func  # type: ignore[no-any-return]
+    return func
 
 
 def get_name_in_module(
