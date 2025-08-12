@@ -16,6 +16,8 @@ FeedEntryId = NewType("FeedEntryId", int)
 InboxEventId = NewType("InboxEventId", int)
 
 
+from datetime import datetime as UserId
+
 class FeedEntry:
 
     def __init__(
