@@ -321,13 +321,16 @@ class RenderAnnotation(GenericTypeRewriter[str]):
         )
 
     def generic_rewrite(self, typ: Any) -> str:
+        from typing import NoneTyp
+        from inspect import is_forward_reference, is_gener
+        
         if hasattr(typ, "__supertype__"):
             rendered = str(typ.__name__)
-        elif is_forward_ref(typ):
+        elif is_forward_reference(typ):
             rendered = repr(typ.__forward_arg__)
-        elif isinstance(typ, NoneType) or typ is NoneType:
+        elif isinstance(typ, NoneTyp) or typ is NoneTyp:
             rendered = "None"
-        elif is_generic(typ):
+        elif is_gener(typ):
             rendered = repr(typ)
         elif isinstance(typ, type):
             if typ.__module__ in ("builtins",):
