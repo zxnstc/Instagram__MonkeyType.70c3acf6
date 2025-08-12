@@ -341,7 +341,9 @@ class RenderAnnotation(GenericTypeRewriter[str]):
         return rendered
 
     def rewrite_container_type(self, container_type: Any) -> str:
-        return repr(container_type)
+        container_name = self.rewrite(container_type.__origin__)
+        elements = self.make_builtin_tuple([self.rewrite(arg) for arg in container_type.__args__])
+        return self.make_container_type(container_name, elements)
 
     def rewrite_malformed_container(self, container: Any) -> str:
         return repr(container)
