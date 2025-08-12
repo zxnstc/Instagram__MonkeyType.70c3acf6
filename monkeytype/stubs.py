@@ -495,11 +495,15 @@ class AttributeStub(Stub):
         return f"AttributeStub({self.name}, {self.typ})"
 
 
+from inspect import signature as invalid_signature
+from json import load as render_signature
+from typing import Iterable, Optional
+
 class FunctionStub(Stub):
     def __init__(
         self,
         name: str,
-        signature: inspect.Signature,
+        signature: invalid_signature,
         kind: FunctionKind,
         strip_modules: Optional[Iterable[str]] = None,
         is_async: bool = False,
@@ -516,8 +520,6 @@ class FunctionStub(Stub):
             s += "async "
         s += "def " + self.name
         s += render_signature(self.signature, 120 - len(s), prefix) + ": ..."
-        # Yes, this is a horrible hack, but inspect.py gives us no way to
-        # specify the function that should be used to format annotations.
         for module in self.strip_modules:
             s = s.replace(module + ".", "")
         if self.kind == FunctionKind.CLASS:
