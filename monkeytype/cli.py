@@ -264,13 +264,31 @@ def print_stub_handler(
     print(output, file=file)
 
 
-def list_modules_handler(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
-) -> None:
-    output, file = None, stdout
-    modules = args.config.trace_store().list_modules()
-    output = "\n".join(modules)
-    print(output, file=file)
+def list_modules_handler(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> None:
+    # Retrieve all traces from the trace store using the configured limit.
+    thunks = args.config.trace_store().filter(limit=args.limit)
+
+    # Create a set to store unique module names.
+    modules = set()
+
+    # Iterate through each trace thunk and extract the module name.
+    for thunk in thunks:
+        try:
+            trace = thunk.to_trace()
+            # Add the module name to the set.
+            modules.add(trace.module)
+        except MonkeyTypeError as mte:
+            if args.verbose:
+                print(f"WARNING: Failed decoding trace: {mte}", file=stderr)
+
+    if not modules:
+        # If no modules are found, inform the user no traces have been collected.
+        print("No traces found to list modules.", file=stderr)
+        return
+
+    # Sort the list of modules and print each one.
+    for module in sorted(modules):
+        print(module, file=stdout)
 
 
 def run_handler(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> None:
