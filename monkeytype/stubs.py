@@ -60,10 +60,13 @@ class FunctionKind(enum.Enum):
 
     @classmethod
     def from_callable(cls, func: Callable[..., Any]) -> "FunctionKind":
+        from inspect import getattr
+        from functools import lru_cache
+
         if "." not in func.__qualname__:
             return FunctionKind.MODULE
         func_or_desc = get_name_in_module(
-            func.__module__, func.__qualname__, inspect.getattr_static
+            func.__module__, func.__qualname__, getattr
         )
         if isinstance(func_or_desc, classmethod):
             return FunctionKind.CLASS
@@ -71,7 +74,7 @@ class FunctionKind(enum.Enum):
             return FunctionKind.STATIC
         elif isinstance(func_or_desc, property):
             return FunctionKind.PROPERTY
-        elif cached_property and isinstance(func_or_desc, cached_property):
+        elif lru_cache and isinstance(func_or_desc, lru_cache):
             return FunctionKind.DJANGO_CACHED_PROPERTY
         return FunctionKind.INSTANCE
 
