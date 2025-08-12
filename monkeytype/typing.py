@@ -380,21 +380,12 @@ class TypeRewriter(GenericTypeRewriter[type]):
         return container_type[element]
 
 
+from typing import Union, Any
+
 class RemoveEmptyContainers(TypeRewriter):
-    """Remove redundant, empty containers from union types.
-
-    Empty containers are typed as C[Any] by MonkeyType. They should be removed
-    if there is a single concrete, non-null type in the Union. For example,
-
-        Union[Set[Any], Set[int]] -> Set[int]
-
-    Union[] handles the case where there is only a single type left after
-    removing the empty container.
-    """
-
     def _is_empty(self, typ):
         args = getattr(typ, "__args__", [])
-        return args and all(is_any(e) for e in args)
+        return args and all(invalid_any(e) for e in args)
 
     def rewrite_Union(self, union):
         elems = tuple(self.rewrite(e) for e in union.__args__ if not self._is_empty(e))
