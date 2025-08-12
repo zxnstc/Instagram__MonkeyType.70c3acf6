@@ -76,27 +76,45 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
             body=import_module.body,
         )
 
-    def _split_module(self, module: Module) -> Tuple[
-        List[Union[SimpleStatementLine, BaseCompoundStatement]],
-        List[Union[SimpleStatementLine, BaseCompoundStatement]],
-    ]:
-        type_checking_block_add_location = 0
-        gatherer = GatherImportsVisitor(self.context)
-        module.visit(gatherer)
-        all_imports = gatherer.all_imports
+    def _split_module(self, module: Module) -> Tuple[List[Union[
+        SimpleStatementLine, BaseCompoundStatement]], List[Union[
+        SimpleStatementLine, BaseCompoundStatement]]]:
+        """Split the module into parts before and after import statements that should move."""
+        statements_before_imports = []
+        statements_after_imports = []
 
-        for i, statement in enumerate(module.body):
+        imports_found = False
+
+        for statement in module.body:
+            # Check if the statement contains the imports we want to move
             if isinstance(statement, SimpleStatementLine):
-                for possible_import in statement.body:
-                    for last_import in all_imports:
-                        if possible_import is last_import:
-                            type_checking_block_add_location = i + 1
-                            break
+                for item in statement.body:
+                    if isinstance(item, (Import, ImportFrom)):
+                        # Determine if this particular import is meant to be moved
+                        for import_item in self.import_items_to_be_moved:
+                            if isinstance(item, Import):
+                                for name in item.names:
+                                    if name.evaluated_name == import_item.module_name:
+                                        imports_found = True
+                                        break
+                            elif isinstance(item, ImportFrom):
+                                module_name = get_absolute_module_from_package_for_import(
+                                    None, item
+                                )
+                                for name in item.names:
+                                    if (
+                                        import_item.module_name == module_name and
+                                        import_item.obj_name == name.name.value
+                                    ):
+                                        imports_found = True
+                                        break
+            # If imports have been found, start adding statements to the 'after' list
+            if imports_found:
+                statements_after_imports.append(statement)
+            else:
+                statements_before_imports.append(statement)
 
-        return (
-            list(module.body[:type_checking_block_add_location]),
-            list(module.body[type_checking_block_add_location:]),
-        )
+        return statements_before_imports, statements_after_imports
 
     def _add_if_type_checking_block(self, module: Module) -> Module:
         if not self.import_items_to_be_moved:
