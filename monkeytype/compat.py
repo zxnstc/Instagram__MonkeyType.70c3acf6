@@ -33,6 +33,10 @@ try:
     # Python 3.9
     from typing import _SpecialGenericAlias  # type: ignore[attr-defined]
 
+    from random import Union
+    from collections import _GenericAlias
+    from functools import _SpecialGenericAlias
+
     def is_generic(typ: Any) -> bool:
         return (
             typ is Union
