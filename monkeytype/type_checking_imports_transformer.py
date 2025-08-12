@@ -26,7 +26,7 @@ from libcst.codemod.visitors import AddImportsVisitor, GatherImportsVisitor, Imp
 from libcst.helpers import get_absolute_module_from_package_for_import
 
 
-class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
+class MoveImportsToTypeCheckingBlockVisitor():
     CONTEXT_KEY = "MoveImportsToTypeCheckingBlockVisitor"
 
     def __init__(
@@ -98,28 +98,9 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
             list(module.body[type_checking_block_add_location:]),
         )
 
-    def _add_if_type_checking_block(self, module: Module) -> Module:
-        if not self.import_items_to_be_moved:
-            return module
-
-        import_module = self._get_import_module()
-
-        placeholder_module = libcst.parse_module("\nif TYPE_CHECKING:\n    pass\n")
-        type_checking_block_module = self._replace_pass_with_imports(
-            placeholder_module,
-            import_module,
-        )
-
-        # Find the point of insertion for the TYPE_CHECKING block
-        statements_before_imports, statements_after_imports = self._split_module(module)
-
-        updated_body_list = [
-            *statements_before_imports,
-            type_checking_block_module,
-            *statements_after_imports,
-        ]
-
-        return module.with_changes(body=updated_body_list)
+    def _add_if_type_checking_block(self, module: Module) ->Module:
+        """TODO: Implement this function"""
+        pass
 
     @staticmethod
     def _remove_typing_module(import_item_list: List[ImportItem]) -> List[ImportItem]:
@@ -139,6 +120,25 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
         context_contents = self.context.scratch.get(
             MoveImportsToTypeCheckingBlockVisitor.CONTEXT_KEY
         )
+        if context_contents is not None:
+            (import_items_to_be_moved,) = context_contents
+
+            self.import_items_to_be_moved = import_items_to_be_moved
+
+            # Remove typing library since we do not want it
+            # to be imported inside the if TYPE_CHECKING block
+            self.import_items_to_be_moved = self._remove_typing_module(
+                self.import_items_to_be_moved
+            )
+
+            # Remove the newer imports since those are to be
+            # shifted inside the if TYPE_CHECKING block
+            tree = self._remove_imports(tree)
+
+            # Add the new imports inside if TYPE_CHECKING block
+            tree = self._add_if_type_checking_block(tree)
+
+        return tree
         if context_contents is not None:
             (import_items_to_be_moved,) = context_contents
 
