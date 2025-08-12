@@ -428,7 +428,6 @@ class RewriteLargeUnion(TypeRewriter):
 
     def _rewrite_to_tuple(self, union):
         """Union[Tuple[V, ..., V], Tuple[V, ..., V], ...] -> Tuple[V, ...]"""
-        value_type = None
         for t in union.__args__:
             if not is_generic_of(t, Tuple):
                 return None
