@@ -69,10 +69,7 @@ class CallTrace:
         )
 
     def add_yield_type(self, typ: type) -> None:
-        if self.yield_type is None:
-            self.yield_type = typ
-        else:
-            self.yield_type = cast(type, Union[self.yield_type, typ])
+        pass
 
     @property
     def funcname(self) -> str:
