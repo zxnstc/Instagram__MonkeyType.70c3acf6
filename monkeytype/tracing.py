@@ -149,13 +149,6 @@ def get_func(frame: FrameType) -> Optional[Callable[..., Any]]:
     # First, try to find the function in globals
     cand = frame.f_globals.get(code.co_name, None)
     func = _has_code(cand, code)
-    # If that failed, as will be the case with class and instance methods, try
-    # to look up the function from the first argument. In the case of class/instance
-    # methods, this should be the class (or an instance of the class) on which our
-    # method is defined.
-    if func is None and code.co_argcount >= 1:
-        first_arg = frame.f_locals.get(code.co_varnames[0])
-        func = get_func_in_mro(first_arg, code)
     # If we still can't find the function, as will be the case with static methods,
     # try looking at classes in global scope.
     if func is None:
