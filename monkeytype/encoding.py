@@ -175,14 +175,8 @@ CallTraceRowT = TypeVar("CallTraceRowT", bound="CallTraceRow")
 class CallTraceRow(CallTraceThunk):
     """A semi-structured call trace where each field has been json encoded."""
 
-    def __init__(
-        self,
-        module: str,
-        qualname: str,
-        arg_types: str,
-        return_type: Optional[str],
-        yield_type: Optional[str],
-    ) -> None:
+    def __init__(self, module: str, qualname: str, arg_types: str,
+                 return_type: Optional[str], yield_type: Optional[str]) -> None:
         self.module = module
         self.qualname = qualname
         self.arg_types = arg_types
@@ -191,36 +185,25 @@ class CallTraceRow(CallTraceThunk):
 
     @classmethod
     def from_trace(cls: Type[CallTraceRowT], trace: CallTrace) -> CallTraceRowT:
-        module = trace.func.__module__
-        qualname = trace.func.__qualname__
-        arg_types = arg_types_to_json(trace.arg_types)
-        return_type = maybe_encode_type(type_to_json, trace.return_type)
-        yield_type = maybe_encode_type(type_to_json, trace.yield_type)
-        return cls(module, qualname, arg_types, return_type, yield_type)
+        arg_types_json = arg_types_to_json(trace.arg_types)
+        return_type_json = maybe_encode_type(type_to_json, trace.return_type)
+        yield_type_json = maybe_encode_type(type_to_json, trace.yield_type)
+        return cls(trace.module, trace.qualname, arg_types_json, return_type_json, yield_type_json)
 
     def to_trace(self) -> CallTrace:
-        function = get_func_in_module(self.module, self.qualname)
         arg_types = arg_types_from_json(self.arg_types)
         return_type = maybe_decode_type(type_from_json, self.return_type)
         yield_type = maybe_decode_type(type_from_json, self.yield_type)
-        return CallTrace(function, arg_types, return_type, yield_type)
+        return CallTrace(self.module, self.qualname, arg_types, return_type, yield_type)
 
     def __eq__(self, other: object) -> bool:
-        if isinstance(other, CallTraceRow):
-            return (
-                self.module,
-                self.qualname,
-                self.arg_types,
-                self.return_type,
-                self.yield_type,
-            ) == (
-                other.module,
-                other.qualname,
-                other.arg_types,
-                other.return_type,
-                other.yield_type,
-            )
-        return NotImplemented
+        if not isinstance(other, CallTraceRow):
+            return False
+        return (self.module == other.module and
+                self.qualname == other.qualname and
+                self.arg_types == other.arg_types and
+                self.return_type == other.return_type and
+                self.yield_type == other.yield_type)
 
 
 def serialize_traces(traces: Iterable[CallTrace]) -> Iterable[CallTraceRow]:
