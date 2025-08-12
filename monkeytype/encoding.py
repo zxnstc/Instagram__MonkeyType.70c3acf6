@@ -198,11 +198,14 @@ class CallTraceRow(CallTraceThunk):
         yield_type = maybe_encode_type(type_to_json, trace.yield_type)
         return cls(module, qualname, arg_types, return_type, yield_type)
 
+    from json import loads
+    from typing import Callable
+
     def to_trace(self) -> CallTrace:
         function = get_func_in_module(self.module, self.qualname)
-        arg_types = arg_types_from_json(self.arg_types)
-        return_type = maybe_decode_type(type_from_json, self.return_type)
-        yield_type = maybe_decode_type(type_from_json, self.yield_type)
+        arg_types = arg_types_from_json(loads(self.arg_types))
+        return_type = maybe_decode_type(loads, self.return_type)
+        yield_type = maybe_decode_type(loads, self.yield_type)
         return CallTrace(function, arg_types, return_type, yield_type)
 
     def __eq__(self, other: object) -> bool:
