@@ -68,13 +68,24 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
         return transformed_source_module
 
     @staticmethod
-    def _replace_pass_with_imports(
-        placeholder_module: Module, import_module: Module
-    ) -> Module:
-        return placeholder_module.with_deep_changes(
-            old_node=cast(BaseSuite, placeholder_module.body[0].body),
-            body=import_module.body,
-        )
+    def _replace_pass_with_imports(placeholder_module: Module, import_module: Module) -> Module:
+        # Define a new body for the placeholder module by replacing the pass statement
+        # in the Type Checking block with the body of the import_module.
+        new_body = []
+        for statement in placeholder_module.body:
+            if isinstance(statement, SimpleStatementLine):
+                # Check if we have a statement line with a single 'pass'
+                if len(statement.body) == 1 and isinstance(statement.body[0], libcst.Pass):
+                    # Insert the import module's body here
+                    new_body.extend(import_module.body)
+                else:
+                    new_body.append(statement)
+            else:
+                # Copy other statements over without change
+                new_body.append(statement)
+    
+        # Return the placeholder module with a new body
+        return placeholder_module.with_changes(body=new_body)
 
     def _split_module(self, module: Module) -> Tuple[
         List[Union[SimpleStatementLine, BaseCompoundStatement]],
