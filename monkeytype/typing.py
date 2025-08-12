@@ -419,6 +419,9 @@ class RewriteConfigDict(TypeRewriter):
         return Dict[key_type, Union[tuple(value_types)]]
 
 
+from typing import Union, Tuple, Any
+from collections import *
+
 class RewriteLargeUnion(TypeRewriter):
     """Rewrite Union[T1, ..., TN] as Any for large N."""
 
@@ -430,7 +433,7 @@ class RewriteLargeUnion(TypeRewriter):
         """Union[Tuple[V, ..., V], Tuple[V, ..., V], ...] -> Tuple[V, ...]"""
         value_type = None
         for t in union.__args__:
-            if not is_generic_of(t, Tuple):
+            if not isinstance(t, Tuple):
                 return None
             value_type = value_type or t.__args__[0]
             if not all(vt is value_type for vt in t.__args__):
@@ -446,9 +449,9 @@ class RewriteLargeUnion(TypeRewriter):
             return rw_union
 
         try:
-            for ancestor in inspect.getmro(union.__args__[0]):
+            for ancestor in hasattr(union.__args__[0], '__mro__'):
                 if ancestor is not object and all(
-                    issubclass(t, ancestor) for t in union.__args__
+                    isinstance(t, ancestor) for t in union.__args__
                 ):
                     return ancestor
         except (TypeError, AttributeError):
