@@ -289,8 +289,20 @@ def run_handler(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> N
 
 def update_args_from_config(args: argparse.Namespace) -> None:
     """Pull values from config for unspecified arguments."""
+    
+    # Check if 'limit' is not provided by the user, then fetch from config
     if args.limit is None:
-        args.limit = args.config.query_limit()
+        args.limit = args.config.trace_store().DEFAULT_SAMPLE_LIMIT
+    
+    # Check if 'verbose' is not provided explicitly
+    if not args.verbose:
+        args.verbose = args.config.DEFAULT_VERBOSE
+    
+    # If 'existing_annotation_strategy' is not set, set it to default from config
+    if args.existing_annotation_strategy is ExistingAnnotationStrategy.REPLICATE and args.command in ["apply", "stub"]:
+        args.existing_annotation_strategy = args.config.default_existing_annotation_strategy()
+
+    # More arguments can be added here depending on config options available.
 
 
 def main(argv: List[str], stdout: IO[str], stderr: IO[str]) -> int:
