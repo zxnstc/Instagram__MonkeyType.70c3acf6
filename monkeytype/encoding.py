@@ -93,9 +93,24 @@ _HIDDEN_BUILTIN_TYPES: Dict[str, type] = {
 
 
 def typed_dict_from_dict(d: TypeDict) -> type:
-    return TypedDict(
-        d["qualname"], {k: type_from_dict(v) for k, v in d["elem_types"].items()}
-    )
+    module = d["module"]
+    qualname = d["qualname"]
+    
+    # Retrieve the TypedDict class using the module and qualname.
+    typed_dict_class = get_name_in_module(module, qualname)
+    
+    if not is_typed_dict(typed_dict_class):
+        raise InvalidTypeError(
+            f"Attribute specified by '{qualname}' in module '{module}' "
+            f"is not a TypedDict."
+        )
+    
+    # Convert element types dictionary back to types using type_from_dict
+    elem_types = d["elem_types"]
+    converted_elem_types = {k: type_from_dict(v) for k, v in elem_types.items()}
+    
+    # Return a new TypedDict type using the extracted element types.
+    return TypedDict(qualname, converted_elem_types)
 
 
 def type_from_dict(d: TypeDict) -> type:
