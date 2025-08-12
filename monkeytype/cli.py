@@ -86,18 +86,15 @@ def get_monkeytype_config(path: str) -> Config:
     Path should be in the form module:qualname. Optionally, path may end with (),
     in which case we will call/instantiate the given class/function.
     """
-    should_call = False
-    if path.endswith("()"):
-        should_call = True
-        path = path[:-2]
     module, qualname = module_path_with_qualname(path)
-    try:
-        config = get_name_in_module(module, qualname)
-    except MonkeyTypeError as mte:
-        raise argparse.ArgumentTypeError(f"cannot import {path}: {mte}")
+    should_call = qualname.endswith("()")
     if should_call:
-        config = config()
-    return config  # type: ignore[no-any-return]
+        qualname = qualname[:-2]
+    imported_module = importlib.import_module(module)
+    config_obj = get_name_in_module(imported_module, qualname)
+    if should_call:
+        config_obj = config_obj()
+    return config_obj
 
 
 def display_sample_count(traces: List[CallTrace], stderr: IO[str]) -> None:
