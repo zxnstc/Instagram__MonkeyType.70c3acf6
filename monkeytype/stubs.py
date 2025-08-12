@@ -59,21 +59,26 @@ class FunctionKind(enum.Enum):
     DJANGO_CACHED_PROPERTY = 5
 
     @classmethod
-    def from_callable(cls, func: Callable[..., Any]) -> "FunctionKind":
-        if "." not in func.__qualname__:
-            return FunctionKind.MODULE
-        func_or_desc = get_name_in_module(
-            func.__module__, func.__qualname__, inspect.getattr_static
-        )
-        if isinstance(func_or_desc, classmethod):
-            return FunctionKind.CLASS
-        elif isinstance(func_or_desc, staticmethod):
-            return FunctionKind.STATIC
-        elif isinstance(func_or_desc, property):
-            return FunctionKind.PROPERTY
-        elif cached_property and isinstance(func_or_desc, cached_property):
-            return FunctionKind.DJANGO_CACHED_PROPERTY
-        return FunctionKind.INSTANCE
+    def from_callable(cls, func: Callable[..., Any]) -> 'FunctionKind':
+        # Check for classmethod
+        if isinstance(func, classmethod):
+            return cls.CLASS
+        # Check for staticmethod
+        if isinstance(func, staticmethod):
+            return cls.STATIC
+        # Check for property
+        if isinstance(func, property):
+            return cls.PROPERTY
+        # Check for cached_property, unique in Django
+        if hasattr(func, "__name__") and func.__name__.endswith("_cached_property"):
+            return cls.DJANGO_CACHED_PROPERTY
+        # If it has a signature and the first parameter is 'self' or 'cls', it is an instance method
+        sig = inspect.signature(func)
+        params = list(sig.parameters.values())
+        if params and params[0].name in ('self', 'cls'):
+            return cls.INSTANCE
+        # If none of the special types matched, it's a module-level function
+        return cls.MODULE
 
 
 class ExistingAnnotationStrategy(enum.Enum):
