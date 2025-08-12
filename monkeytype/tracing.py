@@ -216,12 +216,6 @@ class CallTracer:
         self.should_trace = code_filter
         self.max_typed_dict_size = max_typed_dict_size
 
-    def _get_func(self, frame: FrameType) -> Optional[Callable[..., Any]]:
-        code = frame.f_code
-        if code not in self.cache:
-            self.cache[code] = get_func(frame)
-        return self.cache[code]
-
     def handle_call(self, frame: FrameType) -> None:
         if self.sample_rate and random.randrange(self.sample_rate) != 0:
             return
