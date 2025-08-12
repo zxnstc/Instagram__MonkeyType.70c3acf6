@@ -162,45 +162,33 @@ def get_newly_imported_items(
     return list(set(stub_imports).difference(set(source_imports)))
 
 
-def apply_stub_using_libcst(
-    stub: str,
-    source: str,
+def apply_stub_using_libcst(stub: str, source: str,
     overwrite_existing_annotations: bool,
-    confine_new_imports_in_type_checking_block: bool = False,
-) -> str:
-    try:
-        stub_module = parse_module(stub)
-        source_module = parse_module(source)
-        context = CodemodContext()
-        ApplyTypeAnnotationsVisitor.store_stub_in_context(
-            context,
-            stub_module,
-            overwrite_existing_annotations,
-            use_future_annotations=confine_new_imports_in_type_checking_block,
-        )
-        transformer = ApplyTypeAnnotationsVisitor(context)
-        transformed_source_module = transformer.transform_module(source_module)
+    confine_new_imports_in_type_checking_block: bool=False) -> str:
+    # Parse stub and source code into CST modules
+    stub_module = parse_module(stub)
+    source_module = parse_module(source)
 
-        if confine_new_imports_in_type_checking_block:
-            newly_imported_items = get_newly_imported_items(stub_module, source_module)
+    # Create a codemod context
+    context = CodemodContext()
 
-            context = CodemodContext()
-            MoveImportsToTypeCheckingBlockVisitor.store_imports_in_context(
-                context,
-                newly_imported_items,
-            )
-            type_checking_block_transformer = MoveImportsToTypeCheckingBlockVisitor(
-                context
-            )
-            transformed_source_module = (
-                type_checking_block_transformer.transform_module(
-                    transformed_source_module
-                )
-            )
+    # Apply type annotations from the stub to the source code
+    ApplyTypeAnnotationsVisitor.transform_module(
+        context=context,
+        tree=source_module,
+        stub=stub_module,
+        overwrite_existing_annotations=overwrite_existing_annotations
+    )
 
-    except Exception as exception:
-        raise HandlerError(f"Failed applying stub with libcst:\n{exception}")
-    return transformed_source_module.code
+    # Gather any new imports added by the stub
+    newly_imported_items = get_newly_imported_items(stub_module, source_module)
+
+    # Confining new imports in a type-checking block if specified
+    if confine_new_imports_in_type_checking_block:
+        source_module = MoveImportsToTypeCheckingBlockVisitor(context, newly_imported_items).transform_module(source_module)
+
+    # Return transformed source code as a string
+    return source_module.code
 
 
 def apply_stub_handler(
