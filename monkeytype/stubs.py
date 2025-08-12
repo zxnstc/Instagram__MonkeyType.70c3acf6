@@ -496,18 +496,12 @@ class AttributeStub(Stub):
 
 
 class FunctionStub(Stub):
-    def __init__(
-        self,
-        name: str,
-        signature: inspect.Signature,
-        kind: FunctionKind,
-        strip_modules: Optional[Iterable[str]] = None,
-        is_async: bool = False,
-    ) -> None:
+    def __init__(self, name: str, signature: inspect.Signature, kind: FunctionKind, strip_modules: Optional[Iterable[str]], is_async: bool) -> None:
         self.name = name
         self.signature = signature
         self.kind = kind
-        self.strip_modules = strip_modules or []
+        # Assign strip_modules to an empty list if it's None to ensure it's iterable later
+        self.strip_modules = list(strip_modules) if strip_modules is not None else []
         self.is_async = is_async
 
     def render(self, prefix: str = "") -> str:
