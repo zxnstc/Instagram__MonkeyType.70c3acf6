@@ -161,58 +161,35 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
 
 
 class RemoveImportsTransformer(CSTTransformer):
-    def __init__(
-        self,
-        import_items_to_be_removed: List[ImportItem],
-    ) -> None:
-        super().__init__()
+
+    def __init__(self, import_items_to_be_removed: List[ImportItem]) -> None:
         self.import_items_to_be_removed = import_items_to_be_removed
 
-    def leave_Import(
-        self, original_node: Import, updated_node: Import
-    ) -> Union[
-        BaseSmallStatement, FlattenSentinel[BaseSmallStatement], RemovalSentinel
-    ]:
+    def leave_Import(self, original_node: Import, updated_node: Import
+        ) -> Union[BaseSmallStatement, FlattenSentinel[BaseSmallStatement],
+        RemovalSentinel]:
+        # Check if the import node should be removed
+        for import_alias in updated_node.names:
+            if any(import_item.module_name == "" and last_name.name.value == import_item.member_name
+                   for import_item in self.import_items_to_be_removed):
+                return RemoveFromParent()  # Remove entire import statement
+        return updated_node
+
+    def leave_ImportFrom(self, original_node: ImportFrom, updated_node: ImportFrom
+        ) -> Union[BaseSmallStatement, FlattenSentinel[BaseSmallStatement],
+        RemovalSentinel]:
+        # Check if the ImportFrom node should be removed or modified
+        module_name = updated_node.module.value if updated_node.module is not None else ""
         names_to_keep = []
-        for name in updated_node.names:
-            module_name = name.evaluated_name
-            found = False
-            for import_item in self.import_items_to_be_removed:
-                if import_item.module_name == module_name:
-                    found = True
-                    break
-            if not found:
-                names_to_keep.append(name.with_changes(comma=MaybeSentinel.DEFAULT))
+        for import_alias in updated_node.names:
+            if isinstance(import_alias, ImportStar):
+                # Handle `import *`, usually don't remove these even if other imports match
+                return updated_node
+            if not any(import_item.module_name == module_name and import_alias.name.value == import_item.member_name
+                       for import_item in self.import_items_to_be_removed):
+                names_to_keep.append(import_alias)
 
+        # If no names are left to keep, remove the node entirely
         if not names_to_keep:
-            return RemoveFromParent()
-        else:
-            return updated_node.with_changes(names=names_to_keep)
-
-    def leave_ImportFrom(
-        self, original_node: ImportFrom, updated_node: ImportFrom
-    ) -> Union[
-        BaseSmallStatement, FlattenSentinel[BaseSmallStatement], RemovalSentinel
-    ]:
-        if isinstance(updated_node.names, ImportStar):
-            return updated_node
-
-        names_to_keep = []
-        module_name = get_absolute_module_from_package_for_import(None, updated_node)
-        for name in updated_node.names:
-            name_value = name.name.value
-            found = False
-            for import_item in self.import_items_to_be_removed:
-                if (
-                    import_item.module_name == module_name
-                    and import_item.obj_name == name_value
-                ):
-                    found = True
-                    break
-            if not found:
-                names_to_keep.append(name.with_changes(comma=MaybeSentinel.DEFAULT))
-
-        if not names_to_keep:
-            return RemoveFromParent()
-        else:
-            return updated_node.with_changes(names=names_to_keep)
+            return RemoveFromParent()  # Completely remove the statement
+        return updated_node.with_changes(names=names_to_keep)
