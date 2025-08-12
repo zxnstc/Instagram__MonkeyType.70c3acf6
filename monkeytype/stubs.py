@@ -612,28 +612,19 @@ class ReplaceTypedDictsWithStubs(TypeRewriter):
         # Value of type "type" is not indexable.
         return cls[elems]  # type: ignore[no-any-return,index]
 
-    def _add_typed_dict_class_stub(
-        self,
-        fields: Dict[str, type],
-        class_name: str,
-        base_class_name: str = "TypedDict",
-        total: bool = True,
-    ) -> None:
-        attribute_stubs = []
-        for name, typ in fields.items():
-            rewritten_type, stubs = self.rewrite_and_get_stubs(
-                typ, class_name_hint=name
-            )
-            attribute_stubs.append(AttributeStub(name, rewritten_type))
-            self.stubs.extend(stubs)
-        total_flag = "" if total else ", total=False"
-        self.stubs.append(
-            ClassStub(
-                name=f"{class_name}({base_class_name}{total_flag})",
-                function_stubs=[],
-                attribute_stubs=attribute_stubs,
-            )
-        )
+    def _add_typed_dict_class_stub(self, fields: Dict[str, type], class_name: str, base_class_name: str='TypedDict', total: bool=True) -> None:
+        # Create attribute stubs for each field in the TypedDict
+        attribute_stubs = [AttributeStub(name, typ) for name, typ in fields.items()]
+    
+        # Create a class stub with the given class name, attribute stubs and the base class name (TypedDict)
+        class_stub = ClassStub(class_name, attribute_stubs=attribute_stubs)
+    
+        # Add the base class name to attribute stubs in the format required by the TypedDict
+        if base_class_name != "TypedDict":
+            class_stub.base_class_name = base_class_name 
+
+        # Store the created class stub in the stubs attribute
+        self.stubs.append(class_stub)
 
     def rewrite_anonymous_TypedDict(self, typed_dict: type) -> ForwardRef:  # type: ignore[override]
         class_name = get_typed_dict_class_name(self._class_name_hint)
