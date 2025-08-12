@@ -285,17 +285,13 @@ class CallTracer:
 
 
 @contextmanager
-def trace_calls(
-    logger: CallTraceLogger,
-    max_typed_dict_size: int,
-    code_filter: Optional[CodeFilter] = None,
-    sample_rate: Optional[int] = None,
-) -> Iterator[None]:
+def trace_calls(logger: CallTraceLogger, max_typed_dict_size: int,
+    code_filter: Optional[CodeFilter]=None, sample_rate: Optional[int]=None
+    ) ->Iterator[None]:
     """Enable call tracing for a block of code"""
-    old_trace = sys.getprofile()
-    sys.setprofile(CallTracer(logger, max_typed_dict_size, code_filter, sample_rate))
+    tracer = CallTracer(logger, max_typed_dict_size, code_filter, sample_rate)
+    sys.setprofile(tracer)
     try:
         yield
     finally:
-        sys.setprofile(old_trace)
-        logger.flush()
+        sys.setprofile(None)
