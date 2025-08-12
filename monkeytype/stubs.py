@@ -54,26 +54,26 @@ class FunctionKind(enum.Enum):
     CLASS = 1
     INSTANCE = 2
     STATIC = 3
-    # Properties are really instance methods, but this is fine for now...
     PROPERTY = 4
     DJANGO_CACHED_PROPERTY = 5
 
     @classmethod
-    def from_callable(cls, func: Callable[..., Any]) -> "FunctionKind":
-        if "." not in func.__qualname__:
-            return FunctionKind.MODULE
-        func_or_desc = get_name_in_module(
-            func.__module__, func.__qualname__, inspect.getattr_static
-        )
-        if isinstance(func_or_desc, classmethod):
-            return FunctionKind.CLASS
-        elif isinstance(func_or_desc, staticmethod):
-            return FunctionKind.STATIC
-        elif isinstance(func_or_desc, property):
-            return FunctionKind.PROPERTY
-        elif cached_property and isinstance(func_or_desc, cached_property):
-            return FunctionKind.DJANGO_CACHED_PROPERTY
-        return FunctionKind.INSTANCE
+    def from_callable(cls, func: Callable[..., Any]) -> 'FunctionKind':
+        if isinstance(func, staticmethod):
+            return cls.STATIC
+        elif isinstance(func, classmethod):
+            return cls.CLASS
+        elif isinstance(func, property):
+            return cls.PROPERTY
+        elif hasattr(func, '__self__'):
+            if func.__self__ is None or func.__self__ is type(func):
+                return cls.INSTANCE
+            else:
+                return cls.CLASS
+        elif hasattr(func, '__name__') and func.__name__ == 'cached_property':
+            return cls.DJANGO_CACHED_PROPERTY
+        else:
+            return cls.MODULE
 
 
 class ExistingAnnotationStrategy(enum.Enum):
