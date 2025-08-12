@@ -163,6 +163,9 @@ def shrink_types(types, max_typed_dict_size):
     return Union[all_dict_types]
 
 
+from typing import *
+from collections import abc
+
 def make_iterator(typ):
     return Iterator[typ]
 
