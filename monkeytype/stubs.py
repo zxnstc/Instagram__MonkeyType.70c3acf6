@@ -195,28 +195,24 @@ def update_signature_return(
     existing_annotation_strategy: ExistingAnnotationStrategy = ExistingAnnotationStrategy.REPLICATE,
 ) -> inspect.Signature:
     """Update return annotation with the supplied types"""
-    anno = sig.return_annotation
-    if anno is not inspect.Signature.empty:
-        # If generating a stub to apply and there's already a return type
-        # annotation, generate a stub with no return type annotation, to avoid
-        # the possibility of "incompatible annotation" errors.
-        if existing_annotation_strategy == ExistingAnnotationStrategy.OMIT:
-            return sig.replace(return_annotation=inspect.Signature.empty)
-        # Don't change pre-existing annotations unless asked to
-        if existing_annotation_strategy == ExistingAnnotationStrategy.REPLICATE:
-            return sig
-    # NB: We cannot distinguish between functions that explicitly only
-    # return None and those that do so implicitly. In the case of generator
-    # functions both are typed as Iterator[<yield_type>]
-    if (yield_type is not None) and (
-        (return_type is None) or (return_type == NoneType)
-    ):
-        anno = make_iterator(yield_type)
-    elif (yield_type is not None) and (return_type is not None):
-        anno = make_generator(yield_type, NoneType, return_type)
+    return_annotation = sig.return_annotation
+
+    # Determine whether we should modify the existing annotation based on the strategy
+    if existing_annotation_strategy == ExistingAnnotationStrategy.OMIT and return_annotation is not inspect.Signature.empty:
+        return sig  # Omit changing the return annotation if it already exists
+
+    if yield_type is not None:
+        # Change the return annotation to a generator type with the yield_type
+        return_annotation = make_generator(yield_type)
     elif return_type is not None:
-        anno = return_type
-    return sig.replace(return_annotation=anno)
+        # Change the return annotation to return_type only if not linking as OMIT strategy
+        return_annotation = return_type
+
+    # In case of ExistingAnnotationStrategy.IGNORE, return_type/yield_type is used
+    elif existing_annotation_strategy == ExistingAnnotationStrategy.IGNORE:
+        return_annotation = return_type or yield_type or inspect.Signature.empty
+    
+    return sig.replace(return_annotation=return_annotation)
 
 
 def shrink_traced_types(
