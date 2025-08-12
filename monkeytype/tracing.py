@@ -102,20 +102,17 @@ def get_func_in_mro(obj: Any, code: CodeType) -> Optional[Callable[..., Any]]:
 
     This looks in obj's mro manually and does not invoke any descriptors.
     """
-    # FunctionType is incompatible with Callable
-    # https://github.com/python/typeshed/issues/1378
-    val = inspect.getattr_static(obj, code.co_name, None)
-    if val is None:
-        return None
-    if isinstance(val, (classmethod, staticmethod)):
-        cand = val.__func__
-    elif isinstance(val, property) and (val.fset is None) and (val.fdel is None):
-        cand = cast(Callable[..., Any], val.fget)
-    elif cached_property and isinstance(val, cached_property):
-        cand = val.func
-    else:
-        cand = cast(Callable[..., Any], val)
-    return _has_code(cand, code)
+    # Determine the starting point in the MRO: either the obj directly or its class if obj is an instance
+    start = obj if isinstance(obj, type) else type(obj)
+    # Traverse the MRO of the starting point
+    for cls in getattr(start, "__mro__", ()):
+        # Iterate over all members of the class dictionary
+        for name, member in cls.__dict__.items():
+            # Utilize the _has_code function to check for matching code object
+            func = _has_code(member, code)
+            if func is not None:
+                return func
+    return None
 
 
 def _has_code(
