@@ -265,7 +265,6 @@ class ImportBlockStub(Stub):
         self.imports = imports if imports else ImportMap()
 
     def render(self) -> str:
-        imports = []
         for module in sorted(self.imports.keys()):
             names = sorted(self.imports[module])
             if module == "_io":
