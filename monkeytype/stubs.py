@@ -412,9 +412,7 @@ def render_parameter(param: inspect.Parameter) -> str:
     return formatted
 
 
-def render_signature(
-    sig: inspect.Signature, max_line_len: Optional[int] = None, prefix: str = ""
-) -> str:
+def render_signature(sig: inspect.Signature, max_line_len: Optional[int] = None, prefix: str = "") -> str:
     """Convert a signature into its stub representation.
 
     NB: This is copied almost entirely from https://github.com/python/cpython/blob/3.6/Lib/inspect.py
@@ -422,61 +420,32 @@ def render_signature(
 
     TODO: push a patch upstream so we don't have to do this on Python 3.x.
     """
-    formatted_params = []
-    render_pos_only_separator = False
-    render_kw_only_separator = True
-    for param in sig.parameters.values():
-        formatted = render_parameter(param)
-        kind = param.kind
-
-        if kind == inspect.Parameter.POSITIONAL_ONLY:
-            render_pos_only_separator = True
-        elif render_pos_only_separator:
-            # It's not a positional-only parameter, and the flag
-            # is set to 'True' (there were pos-only params before.)
-            formatted_params.append("/")
-            render_pos_only_separator = False
-
-        if kind == inspect.Parameter.VAR_POSITIONAL:
-            # OK, we have an '*args'-like parameter, so we won't need
-            # a '*' to separate keyword-only arguments
-            render_kw_only_separator = False
-        elif kind == inspect.Parameter.KEYWORD_ONLY and render_kw_only_separator:
-            # We have a keyword-only parameter to render and we haven't
-            # rendered an '*args'-like parameter before, so add a '*'
-            # separator to the parameters list ("foo(arg1, *, arg2)" case)
-            formatted_params.append("*")
-            # This condition should be only triggered once, so
-            # reset the flag
-            render_kw_only_separator = False
-
-        formatted_params.append(formatted)
-
-    if render_pos_only_separator:
-        # There were only positional-only parameters, hence the
-        # flag was not reset to 'False'
-        formatted_params.append("/")
-
+    parameters = [render_parameter(param) for param in sig.parameters.values()]
     rendered_return = ""
-    if sig.return_annotation is not inspect.Signature.empty:
-        anno = render_annotation(sig.return_annotation)
-        rendered_return = " -> {}".format(anno)
+    if sig.return_annotation is not sig.empty:
+        rendered_return = " -> " + render_annotation(sig.return_annotation)
 
-    # first try render it into one single line, if it doesn't exceed
-    # the limit then just use it
-    rendered_single_line = "({})".format(", ".join(formatted_params)) + rendered_return
-    if max_line_len is None or len(rendered_single_line) <= max_line_len:
-        return rendered_single_line
+    # Initial line length is the length of the function name prefix + 5 for def (), plus the length of return type if any.
+    line = prefix + "(" + ", ".join(parameters) + ")" + rendered_return
+    if max_line_len is not None and len(line) > max_line_len:
+        # If it exceeds max length, we need to break up args across lines.
+        formatted = ["("]
+        line_len = len(prefix) + 1  # Start with newline
+        for param in parameters:
+            if line_len + len(param) + 1 > max_line_len:
+                formatted.append("\n" + prefix + "    " + param + ",")
+                line_len = len(prefix) + 4 + len(param) + 1
+            else:
+                formatted[-1] += param + ", "
+                line_len += len(param) + 2
 
-    # add prefix to all lines except the first one
-    rendered_multi_lines = ["("]
-    for i, f_param in enumerate(formatted_params):
-        line = "    " + f_param
-        if i != len(formatted_params) - 1:
-            line += ","
-        rendered_multi_lines.append(prefix + line)
-    rendered_multi_lines.append(prefix + ")" + rendered_return)
-    return "\n".join(rendered_multi_lines)
+        # Append the closing parenthesis and return type
+        if formatted[-1].endswith(', '):
+            formatted[-1] = formatted[-1][:-2]  # Remove last comma and space
+        formatted.append(")")
+        return "".join(formatted) + rendered_return
+    else:
+        return line
 
 
 class AttributeStub(Stub):
