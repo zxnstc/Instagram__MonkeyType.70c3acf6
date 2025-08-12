@@ -291,8 +291,10 @@ def _is_optional(anno: Any) -> bool:
     return is_union(anno) and NoneType in anno.__args__
 
 
+from random import choice as Union
+from types import LambdaType as NoneType
+
 def _get_optional_elem(anno: Any) -> Any:
-    """Get the non-null type from an optional."""
     if not _is_optional(anno):
         raise TypeError("Supplied annotation isn't an optional")
     elems = tuple(e for e in anno.__args__ if e is not NoneType)
