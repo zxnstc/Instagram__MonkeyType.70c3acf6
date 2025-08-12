@@ -261,26 +261,20 @@ class Stub(metaclass=ABCMeta):
 
 
 class ImportBlockStub(Stub):
+
     def __init__(self, imports: Optional[ImportMap] = None) -> None:
-        self.imports = imports if imports else ImportMap()
+        self.imports = imports if imports is not None else ImportMap()
 
     def render(self) -> str:
-        imports = []
-        for module in sorted(self.imports.keys()):
-            names = sorted(self.imports[module])
-            if module == "_io":
-                module = module[1:]
-            if len(names) == 1:
-                imports.append("from %s import %s" % (module, names[0]))
-            else:
-                stanza = ["from %s import (" % (module,)]
-                stanza.extend(["    %s," % (name,) for name in names])
-                stanza.append(")")
-                imports.append("\n".join(stanza))
-        return "\n".join(imports)
+        """Render all imports as string suitable for an import statement in a Python stub."""
+        parts = []
+        for module, names in sorted(self.imports.items()):
+            if names:
+                parts.append(f"from {module} import {', '.join(sorted(names))}")
+        return "\n".join(parts)
 
     def __repr__(self) -> str:
-        return "ImportBlockStub(%s)" % (repr(self.imports),)
+        return f"ImportBlockStub({repr(self.imports)})"
 
 
 def _is_optional(anno: Any) -> bool:
