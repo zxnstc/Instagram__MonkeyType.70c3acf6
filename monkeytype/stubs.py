@@ -542,36 +542,36 @@ class FunctionStub(Stub):
 
 class ClassStub(Stub):
     def __init__(
-        self,
-        name: str,
-        function_stubs: Optional[Iterable[FunctionStub]] = None,
-        attribute_stubs: Optional[Iterable[AttributeStub]] = None,
+        self, 
+        name: str, 
+        function_stubs: Optional[Iterable[FunctionStub]] = None, 
+        attribute_stubs: Optional[Iterable[AttributeStub]] = None
     ) -> None:
+        # Store name, function stubs and attribute stubs
         self.name = name
-        self.function_stubs: Dict[str, FunctionStub] = {}
-        self.attribute_stubs = attribute_stubs or []
-        if function_stubs is not None:
-            self.function_stubs = {stub.name: stub for stub in function_stubs}
+        self.function_stubs = function_stubs if function_stubs else []
+        self.attribute_stubs = attribute_stubs if attribute_stubs else []
 
-    def render(self) -> str:
-        parts = [
-            f"class {self.name}:",
-            *[
-                stub.render(prefix="    ")
-                for stub in sorted(self.attribute_stubs, key=lambda stub: stub.name)
-            ],
-            *[
-                stub.render(prefix="    ")
-                for _, stub in sorted(self.function_stubs.items())
-            ],
-        ]
+    def render(self, prefix: str = "") -> str:
+        # Format and return the class stub with its function and attribute stubs
+        parts = [f"{prefix}class {self.name}:"]
+        if not self.function_stubs and not self.attribute_stubs:
+            parts.append(f"{prefix}    pass")
+        else:
+            parts.extend(
+                [attr_stub.render(prefix + "    ") for attr_stub in self.attribute_stubs]
+            )
+            parts.extend(
+                [func_stub.render(prefix + "    ") for func_stub in self.function_stubs]
+            )
         return "\n".join(parts)
 
     def __repr__(self) -> str:
+        # Provide a representation for debugging
         return "ClassStub(%s, %s, %s)" % (
             repr(self.name),
-            tuple(self.function_stubs.values()),
-            tuple(self.attribute_stubs),
+            repr(self.function_stubs),
+            repr(self.attribute_stubs),
         )
 
 
